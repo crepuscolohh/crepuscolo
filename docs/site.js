@@ -79,9 +79,9 @@ const IT = {
   'risk.2': 'Crepuscolo non è ufficiale e i client di terze parti violano i Termini di servizio di Discord. Non usarlo con un account che non puoi permetterti di perdere.',
   'risk.3': 'Per dare un’occhiata senza account, avvia la demo. Server e persone sono inventati, e non accede mai a Discord.',
   'news.title': 'Le novità.', 'news.all': 'Tutte le versioni', 'news.notes': 'Note di rilascio',
+  'news.061t': 'Più educato con Discord', 'news.061': 'Discord riconosce il tuo PC da un accesso all’altro, le attese lunghe sono rispettate e ci sono meno richieste ripetute. Non sappiamo se questo renda le sospensioni meno probabili.',
   'news.060t': 'Un nuovo aspetto', 'news.060': 'Una cornice, una pagina e il rosso solo dove significa qualcosa. Un solo pulsante, Tools, al posto di una fila di 17 icone.',
   'news.051t': 'Un avviso prima dell’accesso', 'news.051': 'Crepuscolo spiega il rischio prima di aprire la pagina di accesso di Discord, e gli manda meno richieste.',
-  'news.050t': 'La prima versione pubblica', 'news.050': 'Basata su RustCord 0.4.43, con 60 plugin, eventi dei server, messaggi vocali e pacchetti per Linux.',
   'download.title': 'Scarica Crepuscolo.', 'download.version': 'Versione', 'download.sub': 'Gratuito per usi non commerciali, su PC Intel e AMD a 64 bit.',
   'download.tar': 'Altre distribuzioni Linux', 'download.setup': 'Linux, con installer', 'download.exe': 'Windows 10 e 11',
   'download.linux': '<b>Linux.</b> Serve una distribuzione del 2022 o più recente. Installa il .deb dalla cartella in cui l’hai scaricato:',
@@ -134,7 +134,7 @@ $('.lang').addEventListener('click', () => {
 
 /* ---- The newest release ---- */
 
-// The links in the page are 0.6.0's. If there's something newer, use that.
+// The links in the page are 0.6.1's. If there's something newer, use that.
 const KINDS = { deb: /_amd64\.deb$/, tar: /-linux-x86_64\.tar\.gz$/, setup: /^CrepuscoloSetup-.*-linux-x86_64$/, exe: /^CrepuscoloSetup-[\d.]+\.exe$/ };
 fetch('https://api.github.com/repos/crepuscolohh/crepuscolo/releases/latest')
   .then(r => r.ok ? r.json() : Promise.reject(r.status))

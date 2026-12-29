@@ -21,7 +21,7 @@
 <!-- (Browsers keep these for ten minutes: change the number with the file, so that an old one never meets a new page.) -->
 <link rel="stylesheet" href="style.css?v=2">
 <script>document.documentElement.classList.add('js')</script>
-<script src="site.js?v=3" defer></script>
+<script src="site.js?v=4" defer></script>
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to the content</a>
@@ -147,9 +147,9 @@
     <div class="panels">
       <div class="panel terminal">
         <p aria-hidden="true"><i></i><i></i><i></i></p>
-        <pre><code><span class="ps">$ </span><span class="cmd">sha256sum -c <span data-file="deb">crepuscolo_0.6.0_amd64.deb</span>.sha256</span>
-<samp><span data-file="deb">crepuscolo_0.6.0_amd64.deb</span>: OK</samp></code></pre>
-        <p class="aside"><span data-i18n="privacy.check">Every file has a checksum, so you can check your download. Put it in the same folder:</span> <a data-sha="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/crepuscolo_0.6.0_amd64.deb.sha256"><span data-file="deb">crepuscolo_0.6.0_amd64.deb</span>.sha256</a></p>
+        <pre><code><span class="ps">$ </span><span class="cmd">sha256sum -c <span data-file="deb">crepuscolo_0.6.1_amd64.deb</span>.sha256</span>
+<samp><span data-file="deb">crepuscolo_0.6.1_amd64.deb</span>: OK</samp></code></pre>
+        <p class="aside"><span data-i18n="privacy.check">Every file has a checksum, so you can check your download. Put it in the same folder:</span> <a data-sha="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo_0.6.1_amd64.deb.sha256"><span data-file="deb">crepuscolo_0.6.1_amd64.deb</span>.sha256</a></p>
         <button type="button" class="copy" data-i18n="copy">Copy</button>
       </div>
       <ul class="panel checks">
@@ -181,6 +181,12 @@
       <a class="plain" href="https://github.com/crepuscolohh/crepuscolo/releases" data-i18n="news.all">Every version</a>
     </div>
     <ol class="timeline">
+      <li data-version="0.6.1">
+        <p class="when"><time datetime="2026-12-29">29 December 2026</time><span>0.6.1</span></p>
+        <div><h3 data-i18n="news.061t">Better manners with Discord</h3>
+        <p data-i18n="news.061">Discord recognises your PC between logins, long waits are respected, and fewer requests are repeated. We don’t know if this makes suspensions less likely.</p>
+        <a class="plain" href="https://github.com/crepuscolohh/crepuscolo/releases/tag/v0.6.1" data-i18n="news.notes">Release notes</a></div>
+      </li>
       <li data-version="0.6.0">
         <p class="when"><time datetime="2026-12-29">29 December 2026</time><span>0.6.0</span></p>
         <div><h3 data-i18n="news.060t">A new look</h3>
@@ -193,12 +199,6 @@
         <p data-i18n="news.051">Crepuscolo explains the risk before Discord’s login page opens, and sends Discord fewer requests.</p>
         <a class="plain" href="https://github.com/crepuscolohh/crepuscolo/releases/tag/v0.5.1" data-i18n="news.notes">Release notes</a></div>
       </li>
-      <li data-version="0.5.0">
-        <p class="when"><time datetime="2026-12-29">29 December 2026</time><span>0.5.0</span></p>
-        <div><h3 data-i18n="news.050t">The first public version</h3>
-        <p data-i18n="news.050">Based on RustCord 0.4.43, with 60 plugins, server events, voice messages, and packages for Linux.</p>
-        <a class="plain" href="https://github.com/crepuscolohh/crepuscolo/releases/tag/v0.5.0" data-i18n="news.notes">Release notes</a></div>
-      </li>
     </ol>
   </div>
 </section>
@@ -206,17 +206,17 @@
 <section class="ruled download" id="download">
   <div class="page">
     <h2 data-i18n="download.title">Download Crepuscolo.</h2>
-    <p class="sub"><span data-i18n="download.version">Version</span> <span data-latest>0.6.0</span>. <span data-i18n="download.sub">Free for noncommercial use, on 64-bit Intel and AMD PCs.</span></p>
+    <p class="sub"><span data-i18n="download.version">Version</span> <span data-latest>0.6.1</span>. <span data-i18n="download.sub">Free for noncommercial use, on 64-bit Intel and AMD PCs.</span></p>
     <ul class="panel files">
-      <li data-os="linux"><a data-asset="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/crepuscolo_0.6.0_amd64.deb"><strong>Debian, Ubuntu, Mint</strong><span class="file">crepuscolo_0.6.0_amd64.deb</span><span class="size">17 MB</span></a><a class="sha" data-sha="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/crepuscolo_0.6.0_amd64.deb.sha256">sha256</a></li>
-      <li data-os="linux"><a data-asset="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/crepuscolo-0.6.0-linux-x86_64.tar.gz"><strong data-i18n="download.tar">Any other Linux</strong><span class="file">crepuscolo-0.6.0-linux-x86_64.tar.gz</span><span class="size">24 MB</span></a><a class="sha" data-sha="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/crepuscolo-0.6.0-linux-x86_64.tar.gz.sha256">sha256</a></li>
-      <li data-os="linux"><a data-asset="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/CrepuscoloSetup-0.6.0-linux-x86_64"><strong data-i18n="download.setup">Linux, with an installer</strong><span class="file">CrepuscoloSetup-0.6.0-linux-x86_64</span><span class="size">25 MB</span></a><a class="sha" data-sha="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/CrepuscoloSetup-0.6.0-linux-x86_64.sha256">sha256</a></li>
-      <li data-os="windows"><a data-asset="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/CrepuscoloSetup-0.6.0.exe"><strong data-i18n="download.exe">Windows 10 and 11</strong><span class="file">CrepuscoloSetup-0.6.0.exe</span><span class="size">20 MB</span></a><a class="sha" data-sha="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.0/CrepuscoloSetup-0.6.0.exe.sha256">sha256</a></li>
+      <li data-os="linux"><a data-asset="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo_0.6.1_amd64.deb"><strong>Debian, Ubuntu, Mint</strong><span class="file">crepuscolo_0.6.1_amd64.deb</span><span class="size">17 MB</span></a><a class="sha" data-sha="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo_0.6.1_amd64.deb.sha256">sha256</a></li>
+      <li data-os="linux"><a data-asset="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo-0.6.1-linux-x86_64.tar.gz"><strong data-i18n="download.tar">Any other Linux</strong><span class="file">crepuscolo-0.6.1-linux-x86_64.tar.gz</span><span class="size">25 MB</span></a><a class="sha" data-sha="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo-0.6.1-linux-x86_64.tar.gz.sha256">sha256</a></li>
+      <li data-os="linux"><a data-asset="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1-linux-x86_64"><strong data-i18n="download.setup">Linux, with an installer</strong><span class="file">CrepuscoloSetup-0.6.1-linux-x86_64</span><span class="size">25 MB</span></a><a class="sha" data-sha="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1-linux-x86_64.sha256">sha256</a></li>
+      <li data-os="windows"><a data-asset="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1.exe"><strong data-i18n="download.exe">Windows 10 and 11</strong><span class="file">CrepuscoloSetup-0.6.1.exe</span><span class="size">20 MB</span></a><a class="sha" data-sha="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1.exe.sha256">sha256</a></li>
     </ul>
     <div class="how">
       <div>
         <p data-i18n="download.linux"><b>Linux.</b> You need a distribution from 2022 or newer. Install the .deb from the folder you downloaded it to:</p>
-        <div class="code"><pre><code><span class="cmd">sudo apt install ./<span data-file="deb">crepuscolo_0.6.0_amd64.deb</span></span></code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
+        <div class="code"><pre><code><span class="cmd">sudo apt install ./<span data-file="deb">crepuscolo_0.6.1_amd64.deb</span></span></code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
       </div>
       <p data-i18n="download.windows"><b>Windows.</b> The installer isn’t signed, so SmartScreen may warn you: choose “More info”, then “Run anyway”. This version gets less everyday use than the Linux one.</p>
       <p data-i18n="download.update"><b>Updates.</b> Crepuscolo doesn’t update itself. Install the new version over the old one: your settings and login stay.</p>
