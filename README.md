@@ -205,7 +205,7 @@ the program down.
 
 - **You log in on Discord's own page**, shown in an embedded browser (WebKitGTK on Linux, WebView2 on Windows) that
   closes as soon as you're in. Crepuscolo keeps the session token in your desktop's keyring or in Windows Credential
-  Manager and sends it only to Discord.
+  Manager and sends it only to Discord. Before that page opens, it tells you what can happen to your account.
 - **No telemetry.** Crepuscolo has no server of its own and doesn't call Discord's tracking endpoints.
 - **It presents itself to Discord as Discord's web client** and paces its requests like it, because clients that stand
   out risk being flagged by the anti-spam.

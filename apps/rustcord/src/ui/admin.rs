@@ -316,6 +316,16 @@ impl CrepuscoloFeed {
                 },
             ],
             releases: vec![ReleaseItem {
+                id: 2003,
+                version: "0.5.1".into(),
+                title: "Crepuscolo 0.5.1 — A warning before you log in".into(),
+                channel: "Stable".into(),
+                notes: "- A warning about account suspensions before Discord's login page opens, and what to do if it happens\n- Fewer requests to Discord: at startup, on hover, when opening a channel and when marking it read\n- Nothing more is sent once Discord has refused a login".into(),
+                download_url: "https://github.com/crepuscolohh/crepuscolo/releases/tag/v0.5.1".into(),
+                attachments: Vec::new(),
+                created_at: "2026-12-29 12:00".into(),
+                author: "Crepuscolo Admin".into(),
+            }, ReleaseItem {
                 id: 2002,
                 version: "0.5.0".into(),
                 title: "Crepuscolo 0.5.0 — Linux and Windows".into(),
