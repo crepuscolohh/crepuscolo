@@ -57,7 +57,7 @@ impl RustCord {
             for (w, _) in &sw.shown {
                 egui::Frame::none()
                     .fill(t.bg_floating)
-                    .rounding(8.0)
+                    .rounding(crate::style::MENU_ROUND)
                     .stroke(Stroke::new(1.0_f32, AMBER.gamma_multiply(0.6)))
                     .shadow(egui::epaint::Shadow { offset: vec2(0.0, 6.0), blur: 18.0, spread: 0.0, color: Color32::from_black_alpha(120) })
                     .inner_margin(egui::Margin { left: 48.0, right: 16.0, top: 12.0, bottom: 12.0 })
@@ -74,7 +74,7 @@ impl RustCord {
                         ui.add(egui::Label::new(RichText::new(&w.text).size(13.0).color(t.text_normal)).wrap());
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
-                            let got = egui::Button::new(RichText::new("Got it").font(crate::style::medium(13.0)).color(Color32::BLACK)).fill(AMBER).rounding(6.0);
+                            let got = egui::Button::new(RichText::new("Got it").font(crate::style::medium(13.0)).color(Color32::BLACK)).fill(AMBER).rounding(8.0).min_size(egui::vec2(64.0, 28.0));
                             if ui.add(got).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                                 dismiss = Some(w.kind);
                             }

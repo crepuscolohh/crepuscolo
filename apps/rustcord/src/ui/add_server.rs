@@ -158,7 +158,7 @@ fn heavy(size: f32) -> FontId {
 
 /// Discord's quiet surfaces: --background-mod-subtle and its border.
 fn mod_subtle(alpha: f32) -> Color32 {
-    crate::style::rgba(151, 151, 159, (alpha * 255.0).round() as u8)
+    crate::style::veil((alpha * 255.0).round() as u8)
 }
 
 /// Centred, wrapped text with its top at `top`; returns its height.

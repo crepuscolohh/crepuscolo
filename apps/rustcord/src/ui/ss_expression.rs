@@ -894,7 +894,7 @@ impl RustCord {
         let (hr, _) = ui.allocate_exact_size(vec2(w, 26.0), Sense::hover());
         let user_x = hr.left() + w * 0.48;
         let vol_x = hr.left() + w * 0.76;
-        for (x, h) in [(hr.left(), "SOUND"), (user_x, "UPLOADED BY"), (vol_x, "VOLUME")] {
+        for (x, h) in [(hr.left(), "Sound"), (user_x, "Uploaded by"), (vol_x, "Volume")] {
             ui.painter().text(pos2(x, hr.center().y), Align2::LEFT_CENTER, h, super::bold_font(12.0), t.header_secondary);
         }
         ui.painter().hline(hr.x_range(), hr.bottom(), Stroke::new(1.0_f32, t.border_subtle));

@@ -462,7 +462,7 @@ fn connection_row(ui: &mut Ui, t: &crate::style::Theme, a: &discord::model::Conn
                 cx += nw + ww + 8.0;
             }
             Fact::Tag { label, positive } => {
-                let (fill, text) = if *positive { (Color32::from_rgb(0, 128, 67), Color32::WHITE) } else { (crate::style::rgba(151, 151, 159, 31), t.text_normal) };
+                let (fill, text) = if *positive { (Color32::from_rgb(0, 128, 67), Color32::WHITE) } else { (crate::style::veil(31), t.text_normal) };
                 let g = p.layout_no_wrap(label.to_string(), small.clone(), text);
                 let pill = Rect::from_min_size(pos2(cx, mid - 7.0), vec2(g.size().x + 16.0, 14.0));
                 p.rect_filled(pill, 12.0, fill);
@@ -493,7 +493,7 @@ fn card_button(ui: &mut Ui, rect: Rect, id: egui::Id, glyph: Option<&str>, tip: 
         ui.painter().circle(rect.center(), 16.0, Color32::from_black_alpha(143), Stroke::new(1.0_f32, crate::style::rgba(255, 255, 255, 20)));
     } else {
         let fill = crate::ui::motion::tint(&resp, overlay(0.12), overlay(0.2));
-        ui.painter().rect(rect, 8.0, fill, Stroke::new(1.0_f32, crate::style::rgba(151, 151, 159, 10)));
+        ui.painter().rect(rect, 8.0, fill, Stroke::new(1.0_f32, crate::style::veil(10)));
     }
     match glyph {
         Some(g) => {
@@ -1236,7 +1236,7 @@ impl RustCord {
             let fill = self.themed_surface(user.id, guild, 0x2c2d32).unwrap_or_else(|| surface_highest(&self.theme));
             let fill = if hovered && ui.rect_contains_pointer(bubble) { fill.lerp_to_gamma(if t.light { Color32::BLACK } else { Color32::WHITE }, 0.04) } else { fill };
             // --border-muted, or --border-strong on a profile theme.
-            let edge = Stroke::new(1.0_f32, if themed { crate::style::rgba(150, 150, 159, 112) } else { t.border_subtle });
+            let edge = Stroke::new(1.0_f32, if themed { crate::style::veil(112) } else { t.border_subtle });
             let p = ui.painter();
             p.add(Shadow { offset: vec2(0.0, 1.0), blur: 4.0, spread: 0.0, color: Color32::from_black_alpha(36) }.as_shape(bubble, Rounding::same(16.0)));
             p.circle(bubble.min + vec2(2.0, -10.0), 4.5, fill, edge);
@@ -1379,7 +1379,7 @@ impl RustCord {
             // The chips' 1 px edge is Discord's --border-muted: plain to see on
             // a plain card, faint on a profile theme (which is on Discord's
             // dark theme, where that border nearly vanishes).
-            let chip_edge = if self.theme_colors(user.id, guild).is_some() { crate::style::rgba(151, 151, 159, 10) } else { crate::style::rgba(151, 151, 159, 41) };
+            let chip_edge = if self.theme_colors(user.id, guild).is_some() { crate::style::veil(10) } else { crate::style::veil(41) };
             let badge_frame = if user.bot {
                 Frame::none().inner_margin(Margin::symmetric(0.0, 2.0))
             } else {
@@ -1692,13 +1692,13 @@ impl RustCord {
                     }
                     if show_copy {
                         ui.horizontal_wrapped(|ui| {
-                            if ui.small_button("Copy Avatar URL").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            if ui.link(RichText::new("Copy avatar link").size(12.0)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                                 ui.ctx().copy_text(user.avatar_or_default(1024));
                             }
                             if let Some(banner) = user.banner.as_deref() {
                                 let ext = if banner.starts_with("a_") { "gif" } else { "png" };
                                 let url = format!("https://cdn.discordapp.com/banners/{}/{banner}.{ext}?size=1024", user.id.0);
-                                if ui.small_button("Copy Banner URL").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                if ui.link(RichText::new("Copy banner link").size(12.0)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                                     ui.ctx().copy_text(url);
                                 }
                             }
@@ -1707,9 +1707,10 @@ impl RustCord {
                 }
             }
             // Local UserNotes plugin: private sticky notes persisted on disk (never sent to Discord).
-            if self.rencord.enabled("UserNotes").is_some() && kind != CardKind::Account {
+            // (Not in the full profile, which has Discord's own note.)
+            if self.rencord.enabled("UserNotes").is_some() && small && kind != CardKind::Account {
                 ui.add_space(10.0);
-                ui.label(RichText::new("LOCAL NOTE").font(FontId::new(11.0, egui::FontFamily::Name(crate::style::BOLD.into()))).color(t.text_muted));
+                ui.label(RichText::new("Your note").font(crate::style::medium(12.0)).color(t.header_primary));
                 ui.add_space(4.0);
                 let mut note = self
                     .crepuscolo
@@ -1718,12 +1719,21 @@ impl RustCord {
                     .ok()
                     .and_then(|m| m.get(&user.id.0).cloned())
                     .unwrap_or_default();
-                let resp = ui.add(
-                    egui::TextEdit::multiline(&mut note)
-                        .hint_text("Add a private local note for this user...")
-                        .desired_rows(2)
-                        .desired_width(f32::INFINITY),
-                );
+                let resp = Frame::none()
+                    .fill(overlay(0.1))
+                    .rounding(8.0)
+                    .inner_margin(Margin::symmetric(10.0, 8.0))
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::TextEdit::multiline(&mut note)
+                                .frame(false)
+                                .margin(Margin::ZERO)
+                                .hint_text(RichText::new("Only you can see it").color(t.text_muted))
+                                .desired_rows(1)
+                                .desired_width(f32::INFINITY),
+                        )
+                    })
+                    .inner;
                 if resp.changed() {
                     if let Ok(mut m) = self.crepuscolo.user_notes.lock() {
                         if note.trim().is_empty() {
@@ -1931,7 +1941,7 @@ impl RustCord {
                     let mut options: Vec<&discord::model::Role> =
                         all_roles.iter().filter(|r| !roles.contains(&r.id) && Some(r.id) != guild && can_edit(r)).collect();
                     options.sort_by_key(|r| std::cmp::Reverse(r.position));
-                    Frame::none().fill(t.bg_floating).rounding(8.0).stroke(Stroke::new(1.0_f32, t.border_subtle)).inner_margin(4.0).show(ui, |ui| {
+                    Frame::none().fill(t.bg_floating).rounding(crate::style::MENU_ROUND).stroke(Stroke::new(1.0_f32, t.border_subtle)).inner_margin(4.0).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
                             if options.is_empty() {
@@ -2125,7 +2135,7 @@ impl RustCord {
             button,
             8.0,
             crate::ui::motion::tint(&resp, overlay(0.12), overlay(0.2)),
-            Stroke::new(1.0_f32, crate::style::rgba(151, 151, 159, 10)),
+            Stroke::new(1.0_f32, crate::style::veil(10)),
         );
         ui.painter().text(button.center(), Align2::CENTER_CENTER, "View Full Profile", crate::style::medium(16.0), t.header_primary);
         full_profile |= resp.clicked();
@@ -2355,7 +2365,7 @@ impl RustCord {
             let no = Rect::from_min_size(pos2(r.left() + 24.0, r.bottom() - 24.0 - 40.0), vec2(bw, 40.0));
             let yes = no.translate(vec2(bw + 8.0, 0.0));
             let nr = ui.interact(no, egui::Id::new("remove_friend_cancel"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-            ui.painter().rect(no, 8.0, overlay(if nr.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::rgba(151, 151, 159, 10)));
+            ui.painter().rect(no, 8.0, overlay(if nr.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::veil(10)));
             ui.painter().text(no.center(), Align2::CENTER_CENTER, "Cancel", crate::style::medium(16.0), t.header_primary);
             cancel |= nr.clicked();
             // Discord's critical button (red-430, darker under the pointer).
@@ -2826,7 +2836,7 @@ impl RustCord {
                 .show(ctx, |ui| {
                     Frame::none()
                         .fill(t.surface_high)
-                        .rounding(8.0)
+                        .rounding(crate::style::MENU_ROUND)
                         .stroke(Stroke::new(1.0_f32, t.border_subtle))
                         .shadow(shadow())
                         .inner_margin(Margin::same(16.0))
@@ -2864,7 +2874,7 @@ impl RustCord {
                 .show(ctx, |ui| {
                     Frame::none()
                         .fill(t.bg_floating)
-                        .rounding(8.0)
+                        .rounding(crate::style::MENU_ROUND)
                         .stroke(Stroke::new(1.0_f32, t.border_subtle))
                         .shadow(shadow())
                         .inner_margin(if switch_open { 8.0 } else { 6.0 })
@@ -3164,7 +3174,7 @@ impl RustCord {
             }
             let x = Rect::from_min_size(pos2(modal.right() - 40.0, modal.top() + 8.0 + bar), vec2(32.0, 32.0));
             let xr = ui.interact(x, egui::Id::new("full_profile_close"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-            ui.painter().rect(x, 8.0, crate::ui::motion::tint(&xr, overlay(0.12), overlay(0.2)), Stroke::new(1.0_f32, crate::style::rgba(151, 151, 159, 10)));
+            ui.painter().rect(x, 8.0, crate::ui::motion::tint(&xr, overlay(0.12), overlay(0.2)), Stroke::new(1.0_f32, crate::style::veil(10)));
             ui.painter().text(x.center(), Align2::CENTER_CENTER, icon::CLOSE, icon_font(14.0), t.header_primary);
             close |= xr.clicked();
 
@@ -3529,7 +3539,7 @@ impl RustCord {
             };
             Frame::none()
                 .fill(overlay(0.16))
-                .stroke(Stroke::new(1.0_f32, crate::style::rgba(151, 151, 159, 10)))
+                .stroke(Stroke::new(1.0_f32, crate::style::veil(10)))
                 .rounding(16.0)
                 .inner_margin(Margin { left: 16.0, right: 16.0, top: 12.0, bottom: 16.0 })
                 .show(ui, |ui| {
@@ -3837,7 +3847,7 @@ impl RustCord {
         }
         let mut pick: Option<Option<Id>> = None;
         let area = egui::Area::new(egui::Id::new("tag_picker")).order(Order::Tooltip).fixed_pos(at).constrain(true).show(ctx, |ui| {
-            Frame::none().fill(t.bg_floating).rounding(8.0).stroke(Stroke::new(1.0_f32, t.border_subtle)).shadow(shadow()).inner_margin(6.0).show(ui, |ui| {
+            Frame::none().fill(t.bg_floating).rounding(crate::style::MENU_ROUND).stroke(Stroke::new(1.0_f32, t.border_subtle)).shadow(shadow()).inner_margin(6.0).show(ui, |ui| {
                 ui.set_width(260.0);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.label(bold("Server Tag").size(12.0).color(t.header_secondary));

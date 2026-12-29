@@ -80,10 +80,6 @@ impl RustCord {
         (mine && self.screen == Screen::Main && self.voice.is_none() && self.store.channels.contains_key(&channel)).then_some(channel)
     }
 
-    pub fn voice_notice_shown(&self) -> bool {
-        self.last_call_channel().is_some()
-    }
-
     /// The bar across the top of the channel list and chat, right of the server list.
     pub fn voice_notice_ui(&mut self, ctx: &egui::Context) {
         let Some(channel) = self.last_call_channel() else { return };

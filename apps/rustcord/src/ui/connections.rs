@@ -150,7 +150,7 @@ fn modal_frame(ctx: &egui::Context, t: &Theme, id: &str, width: f32, body: impl 
         egui::Frame::none()
             .fill(t.surface_high)
             .rounding(12.0)
-            .stroke(Stroke::new(1.0_f32, crate::style::rgba(143, 143, 152, 51)))
+            .stroke(Stroke::new(1.0_f32, crate::style::veil(51)))
             .shadow(egui::Shadow { offset: vec2(0.0, 4.0), blur: 8.0, spread: 0.0, color: Color32::from_black_alpha(41) })
             .show(ui, |ui| {
                 ui.set_width(width);

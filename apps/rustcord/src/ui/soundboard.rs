@@ -331,7 +331,7 @@ impl RustCord {
         let area = egui::Area::new(egui::Id::new("soundboard_picker")).order(Order::Foreground).pivot(Align2::LEFT_BOTTOM).fixed_pos(pos).constrain(true).sized_off_screen(ctx).show(ctx, |ui| {
             Frame::none()
                 .fill(t.bg_floating)
-                .rounding(8.0)
+                .rounding(crate::style::MENU_ROUND)
                 .stroke(Stroke::new(1.0_f32, t.border_subtle))
                 .shadow(egui::epaint::Shadow { offset: vec2(0.0, 12.0), blur: 24.0, spread: 0.0, color: Color32::from_black_alpha(90) })
                 .inner_margin(Margin::same(10.0))
@@ -459,7 +459,6 @@ impl RustCord {
                     });
                     // How they reach the others.
                     let foot = Rect::from_min_max(pos2(ui.max_rect().left(), ui.max_rect().bottom() - FOOTER_H + 8.0), ui.max_rect().max);
-                    ui.painter().hline(foot.x_range(), foot.top(), Stroke::new(1.0_f32, t.border_subtle));
                     let text = foot.with_min_x(foot.left() + 4.0);
                     ui.painter().text(pos2(text.left(), foot.top() + 17.0), Align2::LEFT_CENTER, IN_VOICE, crate::style::medium(14.0), t.header_primary);
                     ui.painter().text(pos2(text.left(), foot.top() + 34.0), Align2::LEFT_CENTER, "Heard by people with the soundboard turned down, too.", FontId::proportional(12.0), t.text_muted);

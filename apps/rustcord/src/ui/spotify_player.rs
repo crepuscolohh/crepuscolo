@@ -414,7 +414,7 @@ impl RustCord {
         let height = 8.0 + 20.0 + 6.0 + rows + 8.0;
         let at = pos2(panel.right() + 12.0, (panel.bottom() - height).max(ctx.screen_rect().top() + 40.0));
         let area = egui::Area::new(egui::Id::new("spotify_playlists")).order(Order::Foreground).fixed_pos(at).show(ctx, |ui| {
-            egui::Frame::none().fill(t.bg_floating).rounding(8.0).stroke(Stroke::new(1.0_f32, t.border_subtle)).inner_margin(8.0).show(ui, |ui| {
+            egui::Frame::none().fill(t.bg_floating).rounding(crate::style::MENU_ROUND).stroke(Stroke::new(1.0_f32, t.border_subtle)).inner_margin(8.0).show(ui, |ui| {
                 ui.set_width(260.0);
                 ui.label(egui::RichText::new("Your playlists").font(semibold(14.0)).color(t.header_primary));
                 ui.add_space(6.0);

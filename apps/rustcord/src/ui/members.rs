@@ -67,10 +67,10 @@ impl RustCord {
                         .unwrap_or(0);
                     let mut parts = Vec::new();
                     if show_online {
-                        parts.push(format!("\u{25CF} {online} Online"));
+                        parts.push(format!("{online} online"));
                     }
                     if show_total && total > 0 {
-                        parts.push(format!("{total} Members"));
+                        parts.push(format!("{total} members"));
                     }
                     if !parts.is_empty() {
                         ui.add_space(10.0);
@@ -78,7 +78,7 @@ impl RustCord {
                         ui.painter().text(
                             pos2(r.left() + 16.0, r.center().y),
                             Align2::LEFT_CENTER,
-                            parts.join("  \u{2022}  "),
+                            parts.join(", "),
                             crate::style::medium(12.0),
                             t.text_muted,
                         );
@@ -105,7 +105,7 @@ impl RustCord {
                         ui.add_space(20.0);
                         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
                         let p = ui.painter_at(r.with_max_x(r.right() - 8.0));
-                        p.text(pos2(r.left() + 16.0, r.center().y), Align2::LEFT_CENTER, format!("{} — {}", role_name(id), count), crate::style::medium(14.0), t.channel_default);
+                        p.text(pos2(r.left() + 16.0, r.center().y), Align2::LEFT_CENTER, format!("{}  {}", role_name(id), count), crate::style::medium(14.0), t.channel_default);
                         ui.add_space(4.0);
                     }
                     Some(ListItem::Member { user, nick, roles: member_roles, presence, boosting_since, .. }) => {
@@ -262,7 +262,7 @@ impl RustCord {
             .show(ctx, |ui| {
                 Frame::none()
                     .fill(t.bg_floating)
-                    .rounding(8.0)
+                    .rounding(crate::style::MENU_ROUND)
                     .stroke(Stroke::new(1.0_f32, t.border_subtle))
                     .shadow(egui::epaint::Shadow { offset: vec2(0.0, 8.0), blur: 24.0, spread: 0.0, color: Color32::from_black_alpha(140) })
                     .show(ui, |ui| {
@@ -401,7 +401,7 @@ impl RustCord {
             .show(ctx, |ui| {
                 Frame::none()
                     .fill(t.bg_floating)
-                    .rounding(8.0)
+                    .rounding(crate::style::MENU_ROUND)
                     // Discord: no border, a ring of white at 8 %.
                     .stroke(Stroke::new(1.0_f32, crate::style::rgba(255, 255, 255, 20)))
                     .shadow(egui::epaint::Shadow { offset: vec2(0.0, 12.0), blur: 24.0, spread: 0.0, color: Color32::from_black_alpha(61) })
@@ -489,7 +489,7 @@ impl RustCord {
         let t = &self.theme;
         Frame::none()
             .fill(t.surface_high)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .stroke(Stroke::new(1.0_f32, t.border_subtle))
             .inner_margin(16.0)
             .show(ui, |ui| {
@@ -700,7 +700,7 @@ fn jump_pill(ui: &mut Ui, t: &crate::style::Theme, card: Rect, id: impl std::has
     let galley = ui.painter().layout_no_wrap("Jump".into(), font, t.text_normal);
     let r = Rect::from_min_size(pos2(card.right() - galley.size().x - 20.0, card.top() + 6.0), vec2(galley.size().x + 12.0, 22.0));
     let resp = ui.interact(r, egui::Id::new(id), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-    ui.painter().rect(r, 4.0, crate::ui::motion::tint(&resp, t.bg_tertiary, t.bg_selected), Stroke::new(1.0_f32, t.border_subtle));
+    ui.painter().rect_filled(r, 6.0, crate::ui::motion::tint(&resp, crate::style::overlay(0.1), crate::style::overlay(0.18)));
     ui.painter().galley(pos2(r.left() + 6.0, r.center().y - galley.size().y / 2.0), galley, t.text_normal);
     resp.clicked()
 }

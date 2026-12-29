@@ -211,7 +211,7 @@ impl RustCord {
         let title = match (seat, in_call) {
             (Seat::Invited, true) => "You've been invited to speak".to_string(),
             _ if audience.is_empty() => "Nobody in the audience yet".into(),
-            _ => format!("Audience — {}", audience.len()),
+            _ => format!("Audience  {}", audience.len()),
         };
         ui.painter_at(row.with_max_x(right)).text(pos2(row.left(), row.center().y), Align2::LEFT_CENTER, title, strong(14.0), t.header_secondary);
 

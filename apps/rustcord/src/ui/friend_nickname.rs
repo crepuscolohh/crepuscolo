@@ -102,7 +102,7 @@ impl RustCord {
             ui.painter().text(pos2(left, label_top + 10.0), Align2::LEFT_CENTER, "Friend Nickname", medium(16.0), t.header_primary);
             let field = Rect::from_min_size(pos2(left, label_top + 28.0), vec2(W - 48.0, 40.0));
             let focused = ui.memory(|m| m.has_focus(field_id));
-            ui.painter().rect(field, 8.0, Color32::from_black_alpha(31), Stroke::new(1.0_f32, if focused { t.text_link } else { rgba(151, 151, 159, 61) }));
+            ui.painter().rect(field, 8.0, Color32::from_black_alpha(31), Stroke::new(1.0_f32, if focused { t.text_link } else { crate::style::veil(61) }));
             let edit = TextEdit::singleline(&mut dialog.value)
                 .id(field_id)
                 .frame(false)
@@ -136,7 +136,7 @@ impl RustCord {
             let no = Rect::from_min_size(pos2(left, r.bottom() - 24.0 - 40.0), vec2(bw, 40.0));
             let yes = no.translate(vec2(bw + 8.0, 0.0));
             let nr = ui.interact(no, egui::Id::new("friend_nickname_cancel"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-            ui.painter().rect(no, 8.0, overlay(if nr.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, rgba(151, 151, 159, 41)));
+            ui.painter().rect(no, 8.0, overlay(if nr.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::veil(41)));
             ui.painter().text(no.center(), Align2::CENTER_CENTER, "Cancel", medium(16.0), t.header_primary);
             close |= nr.clicked();
             let yr = ui.interact(yes, save_id, if saving { Sense::hover() } else { Sense::click() });

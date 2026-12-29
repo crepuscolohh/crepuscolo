@@ -26,7 +26,7 @@ fn shadow() -> Shadow {
 }
 
 /// `top` painted over an opaque `base` (for status-dot rings on hover).
-fn over(base: Color32, top: Color32) -> Color32 {
+pub(super) fn over(base: Color32, top: Color32) -> Color32 {
     let k = 255 - top.a() as u16;
     let mix = |b: u8, t: u8| (t as u16 + b as u16 * k / 255).min(255) as u8;
     Color32::from_rgb(mix(base.r(), top.r()), mix(base.g(), top.g()), mix(base.b(), top.b()))
@@ -240,11 +240,10 @@ impl RustCord {
         let pending = self.store.incoming_requests();
         let mut action = None;
         TopBottomPanel::top("friends_header")
-            .exact_height(48.0)
+            .exact_height(super::HEADER)
+            .show_separator_line(false)
             .frame(Frame::none().fill(t.page(t.bg_primary)).inner_margin(Margin::symmetric(16.0, 0.0)))
             .show_inside(ui, |ui| {
-                let full = ui.max_rect().expand2(vec2(16.0, 0.0));
-                ui.painter().hline(full.x_range(), full.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     ui.label(RichText::new(icon::PEOPLE).font(icon_font(20.0)).color(t.text_muted));
@@ -278,8 +277,6 @@ impl RustCord {
                 .show_separator_line(false)
                 .frame(Frame::none().fill(t.page(t.bg_primary)).inner_margin(Margin { left: 17.0, right: 16.0, top: 14.0, bottom: 0.0 }))
                 .show_inside(ui, |ui| {
-                    let full = ui.max_rect();
-                    ui.painter().vline(full.left() - 17.0, ui.clip_rect().y_range(), Stroke::new(1.0_f32, t.border_subtle));
                     if let Some(a) = self.active_now_ui(ui, &t) {
                         action = Some(a);
                     }
@@ -347,14 +344,14 @@ impl RustCord {
                     ui.add_space(10.0);
                     let w = ui.available_width();
                     Frame::none()
-                        .fill(Color32::from_black_alpha(31))
-                        .stroke(Stroke::new(1.0_f32, overlay(0.2)))
-                        .rounding(8.0)
-                        .inner_margin(Margin { left: 12.0, right: 12.0, top: 9.0, bottom: 9.0 })
+                        .fill(overlay(0.08))
+                        .rounding(10.0)
+                        .inner_margin(Margin { left: 13.0, right: 13.0, top: 8.0, bottom: 8.0 })
                         .show(ui, |ui| {
                             ui.set_width(w - 26.0);
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new(icon::SEARCH).font(icon_font(15.0)).color(t.text_muted));
+                                let (g, _) = ui.allocate_exact_size(vec2(16.0, 20.0), Sense::hover());
+                                ui.painter().text(g.center() + vec2(0.0, 1.0), Align2::CENTER_CENTER, icon::SEARCH, icon_font(15.0), t.text_muted);
                                 ui.add_space(4.0);
                                 let field = egui::TextEdit::singleline(&mut self.friends_search)
                                     .id(egui::Id::new("friends_search_edit"))
@@ -406,17 +403,14 @@ impl RustCord {
                     if tab == FriendsTab::Pending && received > 0 || tab != FriendsTab::Pending {
                         section(ui, title(if tab == FriendsTab::Pending { received } else { rows.len() }));
                     }
-                    let mut prev_hovered = true;
                     for (i, row) in rows.iter().enumerate() {
                         if tab == FriendsTab::Pending && row.kind == 4 && (i == 0 || rows[i - 1].kind != 4) {
                             if i > 0 {
                                 ui.add_space(8.0);
                             }
                             section(ui, format!("Sent – {}", rows.len() - received));
-                            prev_hovered = true;
                         }
-                        let (a, hovered) = self.friend_row(ui, &t, row, prev_hovered);
-                        prev_hovered = hovered;
+                        let a = self.friend_row(ui, &t, row);
                         if a.is_some() {
                             action = a;
                         }
@@ -430,20 +424,18 @@ impl RustCord {
         self.friend_menu_ui(ui.ctx());
     }
 
-    /// One row of the friends list. Returns its action and whether it's hovered.
-    fn friend_row(&self, ui: &mut Ui, t: &Theme, row: &Row, prev_hovered: bool) -> (Option<FriendAction>, bool) {
+    /// One row of the friends list. Returns what was clicked in it.
+    fn friend_row(&self, ui: &mut Ui, t: &Theme, row: &Row) -> Option<FriendAction> {
         let mut action = None;
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 62.0), Sense::click());
         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
         if !ui.is_rect_visible(rect) {
-            return (None, false);
+            return None;
         }
         // Hovering the action buttons still counts as hovering the row.
         let hovered = ui.rect_contains_pointer(rect);
         if hovered {
             ui.painter().rect_filled(rect, 8.0, t.bg_hover);
-        } else if !prev_hovered {
-            ui.painter().hline(rect.left() + 10.0..=rect.right() - 10.0, rect.top() + 0.5, Stroke::new(1.0_f32, overlay(0.12)));
         }
         let status = self.store.status_of(row.id).to_string();
         let av = Rect::from_min_size(pos2(rect.left() + 10.0, rect.center().y - 16.0), vec2(32.0, 32.0));
@@ -538,7 +530,7 @@ impl RustCord {
         if action.is_none() && resp.secondary_clicked() {
             action = Some(FriendAction::Menu(row.id, resp.interact_pointer_pos().unwrap_or(rect.center())));
         }
-        (action, hovered)
+        action
     }
 
     fn apply_friend_action(&mut self, action: Option<FriendAction>) {
@@ -588,7 +580,7 @@ impl RustCord {
             .show(ctx, |ui| {
                 Frame::none()
                     .fill(t.bg_floating)
-                    .rounding(8.0)
+                    .rounding(crate::style::MENU_ROUND)
                     .stroke(Stroke::new(1.0_f32, t.border_subtle))
                     .shadow(shadow())
                     .inner_margin(Margin::same(if confirm { 16.0 } else { 6.0 }))
@@ -778,7 +770,7 @@ impl RustCord {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
         let fill = crate::ui::motion::tint(&resp, t.bg_secondary_alt, over(t.bg_secondary_alt, overlay(0.06)));
-        ui.painter().rect(rect, 16.0, fill, Stroke::new(1.0_f32, overlay(0.12)));
+        ui.painter().rect_filled(rect, 16.0, fill);
         let header = Rect::from_min_size(rect.min + vec2(1.0, 1.0), vec2(rect.width() - 2.0, 68.0));
         let round = if body_h > 0.0 { egui::Rounding { nw: 15.0, ne: 15.0, sw: 0.0, se: 0.0 } } else { egui::Rounding::same(15.0) };
         ui.painter().rect_filled(header, round, overlay(0.08));
@@ -973,14 +965,12 @@ impl RustCord {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let ok = !self.add_friend_input.trim().is_empty();
                             let (fill, fg) = if ok { (crate::style::brand(), Color32::WHITE) } else { (crate::style::brand().gamma_multiply(0.5), crate::style::rgba(255, 255, 255, 140)) };
-                            let button = egui::Button::new(RichText::new("Send Friend Request").font(strong(14.0)).color(fg)).fill(fill).rounding(8.0).min_size(vec2(0.0, 32.0));
+                            let button = egui::Button::new(RichText::new("Send Friend Request").font(strong(14.0)).color(fg)).fill(fill).rounding(8.0).min_size(vec2(172.0, 32.0));
                             send |= ui.add_enabled(ok, button).clicked();
                         });
                     });
                 });
             ui.add_space(24.0);
-            let y = ui.cursor().top();
-            ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0_f32, t.border_subtle));
             ui.add_space(24.0);
             ui.label(RichText::new("Other Places to Make Friends").font(strong(20.0)).color(t.header_primary));
             ui.add_space(8.0);
@@ -989,7 +979,7 @@ impl RustCord {
             // "Explore Discoverable Servers" tile: green tile, label, chevron.
             let (rect, resp) = ui.allocate_exact_size(vec2(270.0, 56.0), Sense::click());
             let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-            ui.painter().rect(rect, 8.0, crate::ui::motion::tint(&resp, t.bg_secondary, t.bg_hover), Stroke::new(1.0_f32, t.border_subtle));
+            ui.painter().rect(rect, 8.0, crate::ui::motion::tint(&resp, t.bg_secondary, t.bg_secondary_alt), Stroke::NONE);
             let tile = Rect::from_center_size(pos2(rect.left() + 28.0, rect.center().y), vec2(32.0, 32.0));
             ui.painter().rect_filled(tile, 8.0, Color32::from_rgb(0x23, 0xa5, 0x5a));
             ui.painter().text(tile.center(), Align2::CENTER_CENTER, icon::SEARCH, icon_font(16.0), Color32::WHITE);
@@ -1031,14 +1021,11 @@ impl RustCord {
                 .show_separator_line(false)
                 .frame(Frame::none().fill(t.page(t.bg_primary)))
                 .show_inside(ui, |ui| {
-                    let full = ui.max_rect();
-                    ui.painter().vline(full.left(), full.y_range(), Stroke::new(1.0_f32, t.border_subtle));
                     TopBottomPanel::top("request_preview_header")
-                        .exact_height(48.0)
+                        .exact_height(super::HEADER)
+            .show_separator_line(false)
                         .frame(Frame::none().fill(t.page(t.bg_primary)).inner_margin(Margin::symmetric(16.0, 0.0)))
                         .show_inside(ui, |ui| {
-                            let full = ui.max_rect().expand2(vec2(16.0, 0.0));
-                            ui.painter().hline(full.x_range(), full.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
                             ui.horizontal_centered(|ui| {
                                 let (r, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
                                 paint_avatar(ui, r, Some(user.avatar_or_default(48)), &name);
@@ -1069,11 +1056,10 @@ impl RustCord {
             }
         }
         TopBottomPanel::top("requests_header")
-            .exact_height(48.0)
+            .exact_height(super::HEADER)
+            .show_separator_line(false)
             .frame(Frame::none().fill(t.page(t.bg_primary)).inner_margin(Margin::symmetric(16.0, 0.0)))
             .show_inside(ui, |ui| {
-                let full = ui.max_rect().expand2(vec2(16.0, 0.0));
-                ui.painter().hline(full.x_range(), full.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     ui.label(RichText::new(icon::MAIL).font(icon_font(18.0)).color(t.text_muted));
@@ -1186,7 +1172,7 @@ fn blocked_notice_ui(ui: &mut Ui, t: &Theme) -> Option<FriendAction> {
     ui.horizontal(|ui| {
         ui.add_space(16.0);
         let (rect, _) = ui.allocate_exact_size(vec2(w, 52.0), Sense::hover());
-        ui.painter().rect_filled(rect, 4.0, t.bg_secondary);
+        ui.painter().rect_filled(rect, 10.0, t.bg_secondary);
         let c = pos2(rect.left() + 16.0 + 10.0, rect.center().y);
         ui.painter().circle_filled(c, 9.0, t.interactive_normal);
         ui.painter().text(c, Align2::CENTER_CENTER, "i", strong(13.0), t.bg_secondary);
@@ -1254,7 +1240,7 @@ impl RustCord {
             let no = Rect::from_min_size(pos2(r.left() + 24.0, r.bottom() - 24.0 - 40.0), vec2(bw, 40.0));
             let yes = no.translate(vec2(bw + 8.0, 0.0));
             let nr = ui.interact(no, egui::Id::new("stranger_confirm_cancel"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-            ui.painter().rect(no, 8.0, overlay(if nr.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::rgba(151, 151, 159, 10)));
+            ui.painter().rect(no, 8.0, overlay(if nr.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::veil(10)));
             ui.painter().text(no.center(), Align2::CENTER_CENTER, "Cancel", crate::style::medium(16.0), t.header_primary);
             cancel |= nr.clicked();
             let yr = ui.interact(yes, ok_id, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);

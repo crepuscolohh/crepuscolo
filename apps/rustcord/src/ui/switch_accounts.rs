@@ -175,7 +175,7 @@ impl RustCord {
             let area = egui::Area::new(egui::Id::new("manage_accounts_menu")).order(Order::Tooltip).pivot(Align2::RIGHT_TOP).fixed_pos(at).constrain(true).show(ctx, |ui| {
                 Frame::none()
                     .fill(t.bg_floating)
-                    .rounding(8.0)
+                    .rounding(crate::style::MENU_ROUND)
                     .stroke(Stroke::new(1.0_f32, t.border_subtle))
                     .inner_margin(8.0)
                     .show(ui, |ui| {

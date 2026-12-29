@@ -73,7 +73,7 @@ impl RustCord {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.add_space(20.0);
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
-            ui.painter().text(pos2(r.left() + 16.0, r.center().y), Align2::LEFT_CENTER, format!("Members — {}", people.len()), medium(14.0), t.channel_default);
+            ui.painter().text(pos2(r.left() + 16.0, r.center().y), Align2::LEFT_CENTER, format!("Members  {}", people.len()), medium(14.0), t.channel_default);
             ui.add_space(4.0);
             for user in &people {
                 let status = self.store.dot_status(user.id).to_string();
@@ -146,8 +146,8 @@ impl RustCord {
                 let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
                 let r = Rect::from_min_max(pos2(row.left() + 16.0, row.top()), pos2(row.right() - 8.0, row.bottom()));
                 let resp = ui.interact(r, egui::Id::new(("group_invite_button", ch.0)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-                let fill = crate::ui::motion::tint(&resp, rgba(151, 151, 159, 31), rgba(151, 151, 159, 51));
-                ui.painter().rect(r, 8.0, fill, Stroke::new(1.0_f32, rgba(151, 151, 159, 41)));
+                let fill = crate::ui::motion::tint(&resp, crate::style::veil(31), crate::style::veil(51));
+                ui.painter().rect(r, 8.0, fill, Stroke::new(1.0_f32, crate::style::veil(41)));
                 let label = ui.painter().layout_no_wrap("Invite to Group DM".into(), medium(16.0), t.text_normal);
                 let left = r.center().x - (20.0 + 8.0 + label.size().x) / 2.0;
                 super::paint_icon(ui.painter(), Rect::from_min_size(pos2(left, r.center().y - 10.0), vec2(20.0, 20.0)), icon::GROUP_PLUS, t.text_normal);
@@ -253,7 +253,7 @@ impl RustCord {
             let button = Rect::from_min_size(pos2(row.right() - 24.0 - 100.0, row.top()), vec2(100.0, 40.0));
             let field = Rect::from_min_max(pos2(left, row.top()), pos2(button.left() - 8.0, row.bottom()));
             let focused = ui.memory(|m| m.has_focus(search_id));
-            ui.painter().rect(field, 8.0, Color32::from_black_alpha(31), Stroke::new(1.0_f32, if focused { t.text_link } else { rgba(151, 151, 159, 61) }));
+            ui.painter().rect(field, 8.0, Color32::from_black_alpha(31), Stroke::new(1.0_f32, if focused { t.text_link } else { crate::style::veil(61) }));
             let edit = TextEdit::singleline(&mut dialog.search)
                 .id(search_id)
                 .frame(false)
@@ -456,7 +456,7 @@ impl RustCord {
             let no = Rect::from_min_size(pos2(left, r.bottom() - 24.0 - 40.0), vec2(bw, 40.0));
             let yes = no.translate(vec2(bw + 8.0, 0.0));
             let nr = ui.interact(no, egui::Id::new("leave_group_cancel"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-            ui.painter().rect(no, 8.0, overlay(if nr.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, rgba(151, 151, 159, 10)));
+            ui.painter().rect(no, 8.0, overlay(if nr.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::veil(10)));
             ui.painter().text(no.center(), Align2::CENTER_CENTER, "Cancel", medium(16.0), t.header_primary);
             cancel |= nr.clicked();
 

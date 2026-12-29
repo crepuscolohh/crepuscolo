@@ -487,6 +487,7 @@ impl RustCord {
             Thread,
             Poll,
             Apps,
+            Gift,
             Schedule(DateTime<Local>),
             Custom,
         }
@@ -503,7 +504,7 @@ impl RustCord {
             .show(ctx, |ui| {
                 Frame::none()
                     .fill(t.bg_floating)
-                    .rounding(8.0)
+                    .rounding(crate::style::MENU_ROUND)
                     .stroke(Stroke::new(1.0_f32, t.border_subtle))
                     .shadow(shadow())
                     .inner_margin(Margin::same(8.0))
@@ -539,6 +540,11 @@ impl RustCord {
                                 pick = Some(Pick::Apps);
                             }
                         }
+                        let r = menu_row(ui, &t, Some(icon::GIFT), "Send a Gift", false, W);
+                        other |= r.hovered();
+                        if r.clicked() {
+                            pick = Some(Pick::Gift);
+                        }
                         let r = menu_row(ui, &t, Some(GLYPH_CALENDAR), "Schedule Message", true, W);
                         if r.hovered() || r.clicked() {
                             sub_open = true;
@@ -561,7 +567,7 @@ impl RustCord {
                     ui.ctx().move_to_top(ui.layer_id());
                     Frame::none()
                         .fill(t.bg_floating)
-                        .rounding(8.0)
+                        .rounding(crate::style::MENU_ROUND)
                         .stroke(Stroke::new(1.0_f32, t.border_subtle))
                         .shadow(shadow())
                         .inner_margin(Margin::same(8.0))
@@ -602,6 +608,7 @@ impl RustCord {
             Some(Pick::Poll) => {
                 self.compose.poll = Some(PollDraft { channel: ch, question: String::new(), answers: vec![(String::new(), None), (String::new(), None)], hours: 24, multi: false });
             }
+            Some(Pick::Gift) => self.open_store_page(crate::features::StorePage::Nitro),
             Some(Pick::Apps) => {
                 self.drafts.insert(ch, "/".into());
                 self.compose.apps_dismissed = None;
@@ -1058,7 +1065,6 @@ impl RustCord {
         let mut close = false;
         let mut submit = false;
         let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
-        ui.painter().hline(head.x_range(), head.bottom(), Stroke::new(1.0_f32, t.border_subtle));
         ui.painter().text(pos2(head.left() + 22.0, head.center().y), Align2::CENTER_CENTER, GLYPH_THREAD, icon_font(18.0), t.interactive_normal);
         ui.painter().text(pos2(head.left() + 42.0, head.center().y), Align2::LEFT_CENTER, "New Thread", strong(16.0), t.header_primary);
         let x = Rect::from_center_size(pos2(head.right() - 24.0, head.center().y), vec2(28.0, 28.0));

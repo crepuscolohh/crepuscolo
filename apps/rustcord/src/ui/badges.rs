@@ -122,7 +122,7 @@ struct Rarity {
 fn rarity(r: u8) -> Rarity {
     let c = |r, g, b| Color32::from_rgb(r, g, b);
     match r {
-        0 | 1 => Rarity { label: "COMMON", fill: crate::style::rgba(151, 151, 159, 61), text: c(201, 202, 206), ring: (c(129, 130, 138), c(129, 130, 138)) },
+        0 | 1 => Rarity { label: "COMMON", fill: crate::style::veil(61), text: c(201, 202, 206), ring: (c(129, 130, 138), c(129, 130, 138)) },
         2 => Rarity { label: "RARE", fill: crate::style::rgba(88, 101, 242, 61), text: c(160, 169, 250), ring: (c(88, 101, 242), c(45, 53, 173)) },
         3 | 4 => Rarity { label: "EPIC", fill: crate::style::rgba(160, 86, 242, 61), text: c(202, 158, 249), ring: (c(255, 76, 210), c(160, 86, 242)) },
         _ => Rarity { label: "MYTHIC", fill: crate::style::rgba(254, 110, 13, 61), text: c(254, 146, 66), ring: (c(255, 224, 71), c(254, 110, 13)) },
@@ -326,7 +326,7 @@ pub fn tooltip_above(ui: &Ui, anchor: Rect, t: &Theme, b: &BadgeInfo) {
         .show(ui.ctx(), |ui| {
             Frame::none()
                 .fill(t.surface_high)
-                .rounding(8.0)
+                .rounding(crate::style::MENU_ROUND)
                 .shadow(egui::epaint::Shadow { offset: vec2(0.0, 12.0), blur: 24.0, spread: 0.0, color: Color32::from_black_alpha(61) })
                 .inner_margin(Margin { left: 12.0, right: 12.0, top: 16.0, bottom: 16.0 })
                 .show(ui, |ui| tooltip(ui, t, b));
@@ -399,7 +399,7 @@ pub fn rustcord_tooltip(ui: &mut Ui, t: &Theme, m: &crate::registry::Membership)
 /// 8 px corners, 14/18 medium white label.
 fn secondary_button(ui: &mut Ui, rect: Rect, id: egui::Id, label: &str) -> egui::Response {
     let r = ui.interact(rect, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-    ui.painter().rect(rect, 8.0, overlay(if r.hovered() { 0.16 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::rgba(143, 143, 152, 10)));
+    ui.painter().rect(rect, 8.0, overlay(if r.hovered() { 0.16 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::veil(10)));
     ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, crate::style::medium(14.0), Color32::from_rgb(251, 251, 251));
     r
 }
@@ -514,7 +514,7 @@ impl RustCord {
             let left = Rect::from_min_size(whole.min, vec2(264.0, whole.height()));
             let right = Rect::from_min_max(pos2(left.right() + 1.0, whole.top()), whole.max);
             p.rect_filled(right, Rounding { nw: 0.0, sw: 0.0, ne: 12.0, se: 12.0 }, t.bg_primary);
-            p.vline(left.right() + 0.5, whole.y_range(), Stroke::new(1.0_f32, crate::style::rgba(143, 143, 152, 10)));
+            p.vline(left.right() + 0.5, whole.y_range(), Stroke::new(1.0_f32, crate::style::veil(10)));
             p.rect_stroke(whole.expand(0.5), 12.5, Stroke::new(1.0_f32, super::modal_border(&t)));
 
             // ---- left: your badges, the ones to unlock, Customise ----
@@ -537,7 +537,7 @@ impl RustCord {
                     let r = Rect::from_min_size(pos2(x0 + col * 56.0, top + row * 56.0), vec2(48.0, 48.0));
                     let resp = ui.interact(r, egui::Id::new(("badge_tile", b.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
                     let is_sel = Some(b.id) == win.sel;
-                    let edge = if is_sel { Color32::from_rgb(116, 135, 248) } else { crate::style::rgba(143, 143, 152, 10) };
+                    let edge = if is_sel { Color32::from_rgb(116, 135, 248) } else { crate::style::veil(10) };
                     ui.painter().rect(r, 8.0, overlay(if resp.hovered() { 0.16 } else { 0.12 }), Stroke::new(1.0_f32, edge));
                     let icon = if b.owned { b.small_icon() } else { shown_tier(b).and_then(|t| t.icon.clone()).or_else(|| b.icon.clone()) };
                     if let Some(i) = icon {
@@ -831,14 +831,14 @@ impl RustCord {
                                 }
                             }
                             // An empty slot where it was.
-                            ui.painter().rect_stroke(r, 8.0, Stroke::new(1.0_f32, crate::style::rgba(143, 143, 152, 40)));
+                            ui.painter().rect_stroke(r, 8.0, Stroke::new(1.0_f32, crate::style::veil(40)));
                             continue;
                         }
                         // (By position: the "⋯" over the corner takes the hover itself.)
                         let over = drag.is_none() && pointer.is_some_and(|p| r.expand(2.0).contains(p) || Rect::from_center_size(pos2(r.right() - 6.0, r.top() + 6.0), vec2(24.0, 24.0)).contains(p));
                         let hot = over || menu.is_some_and(|(id, _, _)| id == b.id);
                         let tile = if hot { r.expand(2.0) } else { r };
-                        ui.painter().rect(tile, 8.0, overlay(0.12), Stroke::new(1.0_f32, crate::style::rgba(143, 143, 152, 10)));
+                        ui.painter().rect(tile, 8.0, overlay(0.12), Stroke::new(1.0_f32, crate::style::veil(10)));
                         if let Some(i) = b.small_icon() {
                             let s = if hot { 30.0 } else { 28.0 };
                             let tint = if *hidden { crate::style::rgba(255, 255, 255, 77) } else { Color32::WHITE };
@@ -870,7 +870,7 @@ impl RustCord {
                 ui.ctx().move_to_top(ui.layer_id());
                 let (tr, _) = ui.allocate_exact_size(vec2(52.0, 52.0), Sense::hover());
                 ui.painter().add(egui::epaint::Shadow { offset: vec2(0.0, 4.0), blur: 12.0, spread: 0.0, color: Color32::from_black_alpha(90) }.as_shape(tr, 8.0));
-                ui.painter().rect(tr, 8.0, t.bg_floating.lerp_to_gamma(Color32::WHITE, 0.08), Stroke::new(1.0_f32, crate::style::rgba(143, 143, 152, 40)));
+                ui.painter().rect(tr, 8.0, t.bg_floating.lerp_to_gamma(Color32::WHITE, 0.08), Stroke::new(1.0_f32, crate::style::veil(40)));
                 if let Some(i) = b.small_icon() {
                     egui::Image::new(i).paint_at(ui, Rect::from_center_size(tr.center(), vec2(30.0, 30.0)));
                 }

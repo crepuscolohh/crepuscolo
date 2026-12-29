@@ -670,7 +670,7 @@ impl RustCord {
             let b = ui.interact(r, ui.id().with(("sticker_popout_btn", label)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
             match fill {
                 Some((normal, hover)) => ui.painter().rect_filled(r, 8.0, if b.hovered() { hover } else { normal }),
-                None => ui.painter().rect(r, 8.0, crate::style::overlay(if b.hovered() { 0.16 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::rgba(143, 143, 152, 10))),
+                None => ui.painter().rect(r, 8.0, crate::style::overlay(if b.hovered() { 0.16 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::veil(10))),
             };
             ui.painter().text(r.center(), Align2::CENTER_CENTER, label, crate::style::medium(14.0), Color32::WHITE);
             b.clicked()
@@ -681,7 +681,7 @@ impl RustCord {
             .fixed_pos(pos2(anchor.right() + 8.0, anchor.center().y))
             .constrain(true)
             .show(ctx, |ui| {
-                Frame::none().fill(t.bg_floating).rounding(8.0).stroke(Stroke::new(1.0_f32, t.border_subtle)).shadow(popup_shadow()).show(ui, |ui| {
+                Frame::none().fill(t.bg_floating).rounding(crate::style::MENU_ROUND).stroke(Stroke::new(1.0_f32, t.border_subtle)).shadow(popup_shadow()).show(ui, |ui| {
                     ui.set_width(W);
                     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                     match &kind {

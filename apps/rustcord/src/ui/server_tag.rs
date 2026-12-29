@@ -108,11 +108,11 @@ fn fade(c: Color32, a: f32) -> Color32 {
 }
 
 fn modc(a: f32) -> Color32 {
-    rgba(151, 151, 159, (a * 255.0).round() as u8)
+    crate::style::veil((a * 255.0).round() as u8)
 }
 
 fn border_strong() -> Color32 {
-    rgba(143, 143, 153, 112)
+    crate::style::veil(112)
 }
 
 fn rgb24(c: u32) -> Color32 {

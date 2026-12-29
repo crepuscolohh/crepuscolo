@@ -1,83 +1,28 @@
 //! Crepuscolo UI extensions:
-//! - Customizable Top-Right Quick Action Bar (`CustomTopBar`)
-//! - Quick Plugins popover (50 plugins), Switch Accounts dropdown, Theme quick switcher
+//! - The popovers of the Tools menu (`tools.rs`): plugins, accounts, theme, audio
 //! - Token Login dialog (`TokenLogin`)
 //! - Voice Activity Log viewer (`VoiceLogs`)
 //! - Server Info (`ServerInfo`), View Raw (`ViewRaw`), and Hidden Channel info modals
 //! - FakeDeafen state spoofing, AutoIdleMute, VoiceEvents, VoiceDisconnectAlert, FollowVoiceUser
 
-use crate::app::{RustCord, Screen, SettingsTab};
-use super::motion;
+use crate::app::{RustCord, SettingsTab};
+use super::tools::{popover_frame, popover_title, switch_row};
 use crate::style::{bold, icon, medium, overlay, Theme};
 use discord::model::{channel_kind, Id};
 use eframe::egui::{
     self, pos2, vec2, Align, Align2, Button, Color32, CursorIcon, Frame, Key, Layout, Order,
-    Pos2, Rect, RichText, Rounding, ScrollArea, Sense, Stroke, TextEdit, Ui, ViewportCommand,
-    WindowLevel,
+    Pos2, Rect, RichText, ScrollArea, Sense, Stroke, TextEdit, Ui,
 };
 use rencord::{PluginCategory, SettingValue};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// What's kept in the title bar beside Tools (`topbar.json`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TopBarPrefs {
-    /// Names beside the icons. (Once `show_labels`, on for everyone: the bar
-    /// is icons now, with their names in the tooltips, unless asked for.)
-    pub labels: bool,
-    pub fake_deafen: bool,
-    pub accounts: bool,
-    pub token_login: bool,
-    pub plugins: bool,
-    pub silent_typing: bool,
-    pub silent_msg: bool,
-    pub streamer_mode: bool,
-    pub hide_dms: bool,
-    pub voice_logs: bool,
-    pub theme: bool,
-    pub mark_read: bool,
-    pub compact: bool,
-    pub sounds: bool,
-    pub always_on_top: bool,
-    pub custom_rpc: bool,
-    pub snippets: bool,
-    pub exporter: bool,
-    pub screenshot: bool,
-    pub focus_mode: bool,
-    pub quick_audio: bool,
-    pub bookmarks: bool,
-    pub bug_fixes: bool,
-}
-
-impl Default for TopBarPrefs {
-    fn default() -> Self {
-        Self {
-            labels: false,
-            fake_deafen: true,
-            accounts: true,
-            token_login: true,
-            plugins: true,
-            silent_typing: true,
-            silent_msg: false,
-            streamer_mode: true,
-            hide_dms: false,
-            voice_logs: false,
-            theme: true,
-            mark_read: false,
-            compact: false,
-            sounds: false,
-            always_on_top: false,
-            custom_rpc: true,
-            snippets: true,
-            exporter: false,
-            screenshot: true,
-            focus_mode: true,
-            quick_audio: true,
-            bookmarks: true,
-            bug_fixes: true,
-        }
-    }
+    pub pinned: Vec<super::tools::Tool>,
 }
 
 impl TopBarPrefs {
@@ -99,7 +44,7 @@ impl TopBarPrefs {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TopBarPopover {
-    Customize,
+    Tools,
     QuickPlugins,
     SwitchAccounts,
     ThemePicker,
@@ -728,413 +673,6 @@ impl RustCord {
         }
     }
 
-    /// Top-Right Crepuscolo Quick Action Bar rendered inside `title_bar`.
-    pub fn top_right_quick_bar(&mut self, ui: &mut Ui, bar: Rect, x: &mut f32) {
-        let t = self.theme.clone();
-        let main = self.screen == Screen::Main;
-
-        // On Login screen, offer a quick "Log in with Token" button when TokenLogin is enabled
-        if !main {
-            if self.rencord.enabled("TokenLogin").is_some() {
-                let label = "Log in with Token";
-                let galley = ui.painter().layout_no_wrap(label.into(), medium(11.5), Color32::WHITE);
-                let w = galley.size().x + 16.0;
-                *x -= 8.0;
-                let r = Rect::from_center_size(pos2(*x - w / 2.0, bar.center().y), vec2(w, 22.0));
-                *x -= w + 4.0;
-                let b = ui.interact(r, egui::Id::new("tb_login_token_btn"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-                ui.painter().rect_filled(r, 4.0, crate::ui::motion::tint(&b, t.accent, t.accent.gamma_multiply(1.15)));
-                ui.painter().galley(pos2(r.center().x - galley.size().x / 2.0, r.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
-                if b.on_hover_text("Token Login (sign in directly with a Discord token)").clicked() {
-                    self.crepuscolo.token_remember = self.rencord.setting_bool("TokenLogin", "rememberByDefault");
-                    self.crepuscolo.token_error = None;
-                    self.crepuscolo.token_login_open = true;
-                }
-            }
-            return;
-        }
-
-        if self.rencord.enabled("CustomTopBar").is_none() {
-            return;
-        }
-
-        let show_labels = self.crepuscolo.top_bar.labels;
-        let show_pill = self.rencord.setting_bool("CustomTopBar", "showPillFrame");
-        let cfg = self.crepuscolo.top_bar.clone();
-        let right_edge = *x - 6.0;
-        let min_left = bar.left() + 260.0;
-        let mut cursor_x = right_edge;
-        let pill_slot = if show_pill { Some(ui.painter().add(egui::Shape::Noop)) } else { None };
-        let frame_now = ui.ctx().cumulative_pass_nr();
-
-        // Helper to draw a compact quick pill button right-to-left (with overflow guard so buttons
-        // never collide with the window title or back/forward controls on narrow windows).
-        let mut draw_btn = |ui: &mut Ui, id: &str, glyph: &str, label: &str, tip: &str, active: bool, accent_active: Color32| -> Option<Rect> {
-            let name = show_labels.then(|| ui.painter().layout_no_wrap(label.into(), medium(12.0), Color32::PLACEHOLDER));
-            let w = 26.0 + name.as_ref().map_or(0.0, |g| g.size().x + 6.0);
-            if cursor_x - w < min_left {
-                return None;
-            }
-            let r = Rect::from_center_size(pos2(cursor_x - w / 2.0, bar.center().y), vec2(w, 24.0));
-            cursor_x -= w + 2.0;
-            let resp = ui.interact(r, egui::Id::new(id), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-            // Lit under the pointer; on, a tint of its colour behind it.
-            let (lit, on) = (motion::hover(ui.ctx(), resp.id, resp.hovered()), motion::hover(ui.ctx(), (id, "on"), active));
-            ui.painter().rect_filled(r, 6.0, motion::mix(motion::mix(Color32::TRANSPARENT, t.bg_hover, lit), accent_active.gamma_multiply(0.55), on));
-            let fg = motion::mix(t.interactive_normal, t.header_primary, lit.max(on));
-            let press = motion::hover(ui.ctx(), (id, "down"), resp.is_pointer_button_down_on());
-            ui.painter().text(pos2(r.left() + 13.0, r.center().y), Align2::CENTER_CENTER, glyph, crate::style::icon_font(15.0 - 1.5 * press), fg);
-            if let Some(name) = name {
-                ui.painter().galley(pos2(r.left() + 25.0, r.center().y - name.size().y / 2.0), name, fg);
-            }
-            if resp.on_hover_text(tip).clicked() {
-                Some(r)
-            } else {
-                None
-            }
-        };
-
-        // 1. Customize Bar (always visible when CustomTopBar is enabled)
-        let custom_open = matches!(self.crepuscolo.popover, Some((TopBarPopover::Customize, _, _)));
-        if let Some(r) = draw_btn(ui, "tb_customize", "\u{E9E9}", "Bar", "Customize Top-Right Bar options", custom_open, t.accent) {
-            self.toggle_topbar_popover(TopBarPopover::Customize, pos2(r.right(), bar.bottom() + 4.0), frame_now);
-        }
-
-        // 1b. Restricted Admin Console (ONLY rendered for the admin account)
-        if self.is_crepuscolo_admin() {
-            if draw_btn(
-                ui,
-                "tb_admin_console",
-                icon::CROWN,
-                "Admin",
-                "Crepuscolo Admin Console (Owner Only — Ctrl+Shift+A)",
-                true,
-                if self.admin.modal_open { Color32::from_rgb(0xb5, 0x22, 0x26) } else { Color32::from_rgb(0xd8, 0x3c, 0x3e) },
-            )
-            .is_some()
-            {
-                self.admin.modal_open = !self.admin.modal_open;
-            }
-        }
-
-        // 1c. Bug Fixes & Updates page
-        if cfg.bug_fixes {
-            let unread = self.admin.bug_fixes_unread;
-            let tip = if unread {
-                "Bug Fixes & Updates — NEW updates available!"
-            } else {
-                "Crepuscolo Bug Fixes, Releases & Updates"
-            };
-            if draw_btn(
-                ui,
-                "tb_bug_fixes",
-                "\u{EBE8}",
-                if unread { "Fixes*" } else { "Fixes" },
-                tip,
-                self.admin.bug_fixes_open || unread,
-                if unread { Color32::from_rgb(0x23, 0xa5, 0x5a) } else { t.accent },
-            )
-            .is_some()
-            {
-                self.admin.bug_fixes_open = !self.admin.bug_fixes_open;
-                self.admin.bug_fixes_unread = false;
-            }
-        }
-
-        // 2. Token Login
-        if cfg.token_login && self.rencord.enabled("TokenLogin").is_some() {
-            if draw_btn(ui, "tb_token_login", "\u{E8D7}", "Token", "Token Login (sign in or add account with a Discord token)", self.crepuscolo.token_login_open, t.accent).is_some() {
-                self.crepuscolo.token_remember = self.rencord.setting_bool("TokenLogin", "rememberByDefault");
-                self.crepuscolo.token_error = None;
-                self.crepuscolo.token_login_open = !self.crepuscolo.token_login_open;
-            }
-        }
-
-        // 3. Switch Accounts
-        if cfg.accounts {
-            let open = matches!(self.crepuscolo.popover, Some((TopBarPopover::SwitchAccounts, _, _)));
-            let tip = format!("Switch Accounts ({} saved)", self.accounts.list.len());
-            if let Some(r) = draw_btn(ui, "tb_accounts", icon::USER_CIRCLE, "Accounts", &tip, open, t.accent) {
-                self.toggle_topbar_popover(TopBarPopover::SwitchAccounts, pos2(r.right(), bar.bottom() + 4.0), frame_now);
-            }
-        }
-
-        // 4. Quick Plugins (50)
-        if cfg.plugins {
-            let open = matches!(self.crepuscolo.popover, Some((TopBarPopover::QuickPlugins, _, _)));
-            let tip = format!("Quick Plugins ({}/{} enabled)", self.rencord.enabled_count(), self.rencord.entries().len());
-            if let Some(r) = draw_btn(ui, "tb_plugins", icon::PLUGIN, "Plugins", &tip, open, t.accent) {
-                self.toggle_topbar_popover(TopBarPopover::QuickPlugins, pos2(r.right(), bar.bottom() + 4.0), frame_now);
-            }
-        }
-
-        // 5. Theme quick switcher
-        if cfg.theme {
-            let open = matches!(self.crepuscolo.popover, Some((TopBarPopover::ThemePicker, _, _)));
-            if let Some(r) = draw_btn(ui, "tb_theme", "\u{E790}", "Theme", "Theme quick switcher", open, t.accent) {
-                self.toggle_topbar_popover(TopBarPopover::ThemePicker, pos2(r.right(), bar.bottom() + 4.0), frame_now);
-            }
-        }
-
-        // 6. FakeDeafen quick toggle
-        if cfg.fake_deafen {
-            let on = self.is_fake_deafen_active(self.voice.as_ref().map(|v| v.channel));
-            let tip = if on {
-                "FakeDeafen: ON (click to disable)"
-            } else {
-                "FakeDeafen: OFF (click to fake mute & deafen)"
-            };
-            if draw_btn(ui, "tb_fake_deafen", icon::DEAFENED, "Fake", tip, on, Color32::from_rgb(0xd8, 0x3c, 0x3e)).is_some() {
-                self.toggle_fake_deafen();
-            }
-        }
-
-        // 7. SilentTyping toggle
-        if cfg.silent_typing {
-            let on = self.rencord.enabled("SilentTyping").is_some();
-            let tip = if on {
-                "SilentTyping: ON (typing indicator hidden)"
-            } else {
-                "SilentTyping: OFF (click to hide typing indicator)"
-            };
-            if draw_btn(ui, "tb_silent_typing", "\u{E765}", "NoType", tip, on, t.accent).is_some() {
-                self.rencord.set_enabled_by_id("SilentTyping", !on);
-                self.toast(if !on { "SilentTyping enabled" } else { "SilentTyping disabled" }, false);
-            }
-        }
-
-        // 8. Silent Message toggle
-        if cfg.silent_msg {
-            let on = self.rencord.setting_bool("SilentMessageToggle", "active");
-            let tip = if on {
-                "Silent Message: ON (next message won't ping)"
-            } else {
-                "Silent Message: OFF (click to silence next message)"
-            };
-            if draw_btn(ui, "tb_silent_msg", icon::BELL_SLASH, "Silent", tip, on, t.accent).is_some() {
-                if !on {
-                    self.rencord.set_enabled_by_id("SilentMessageToggle", true);
-                }
-                self.rencord.set_setting_by_id("SilentMessageToggle", "active", SettingValue::Bool(!on));
-            }
-        }
-
-        // 9. Hide DMs panic toggle
-        if cfg.hide_dms {
-            let on = self.hide_dms_active();
-            let tip = if on {
-                "HideDMs: ON (DMs hidden from sidebar)"
-            } else {
-                "HideDMs: OFF (click to hide DMs)"
-            };
-            if draw_btn(ui, "tb_hide_dms", icon::EYE_SLASH, "HideDM", tip, on, t.accent).is_some() {
-                self.rencord.set_enabled_by_id("HideDMs", !on);
-            }
-        }
-
-        // 10. Streamer / Privacy Mode
-        if cfg.streamer_mode {
-            let on = self.prefs.streamer_mode;
-            let tip = if on {
-                "Streamer Mode: ON (hiding personal info & tokens)"
-            } else {
-                "Streamer Mode: OFF (click to enable privacy shield)"
-            };
-            if draw_btn(ui, "tb_streamer", icon::SHIELD, "Stream", tip, on, Color32::from_rgb(0x59, 0x36, 0x95)).is_some() {
-                self.prefs.streamer_mode = !on;
-                self.save_prefs();
-                self.toast(
-                    if self.prefs.streamer_mode {
-                        "Streamer Mode enabled — personal info & tokens hidden"
-                    } else {
-                        "Streamer Mode disabled"
-                    },
-                    false,
-                );
-            }
-        }
-
-        // 11. Voice Activity Log viewer
-        if cfg.voice_logs {
-            let tip = format!("Voice Activity Log ({} entries)", self.crepuscolo.voice_logs.len());
-            if draw_btn(ui, "tb_voice_logs", "\u{E823}", "VC Log", &tip, self.crepuscolo.voice_logs_open, t.accent).is_some() {
-                self.crepuscolo.voice_logs_open = !self.crepuscolo.voice_logs_open;
-            }
-        }
-
-        // 12. Mark All Read
-        if cfg.mark_read {
-            if draw_btn(ui, "tb_mark_read", icon::CHECK, "Read", "Mark All Servers & DMs as Read", false, t.accent).is_some() {
-                let inc = self.rencord.setting_bool("ReadAllNotifications", "includeDms");
-                self.mark_all_read(inc);
-            }
-        }
-
-        // 13. Compact Chat toggle
-        if cfg.compact {
-            let on = self.prefs.compact_chat;
-            let tip = if on { "Compact Chat: ON" } else { "Compact Chat: OFF" };
-            if draw_btn(ui, "tb_compact", icon::LIST, "Compact", tip, on, t.accent).is_some() {
-                self.prefs.compact_chat = !on;
-                self.save_prefs();
-                self.toast(if self.prefs.compact_chat { "Compact chat ON" } else { "Compact chat OFF" }, false);
-            }
-        }
-
-        // 14. Mute Notification Sounds
-        if cfg.sounds {
-            let on = self.prefs.sounds_off;
-            let tip = if on {
-                "Notification Sounds: MUTED (click to unmute)"
-            } else {
-                "Notification Sounds: ON (click to mute)"
-            };
-            if draw_btn(ui, "tb_sounds", icon::SPEAK, "MuteSFX", tip, on, Color32::from_rgb(0xd8, 0x3c, 0x3e)).is_some() {
-                self.prefs.sounds_off = !on;
-                self.save_prefs();
-                self.toast(if self.prefs.sounds_off { "Crepuscolo sounds muted" } else { "Crepuscolo sounds enabled" }, false);
-            }
-        }
-
-        // 15. Always On Top pin
-        if cfg.always_on_top {
-            let on = self.crepuscolo.always_on_top;
-            let tip = if on {
-                "Always On Top: ON (click to unpin window)"
-            } else {
-                "Always On Top: OFF (click to pin window)"
-            };
-            if draw_btn(ui, "tb_aot", icon::PIN, "Pin", tip, on, t.accent).is_some() {
-                self.crepuscolo.always_on_top = !on;
-                ui.ctx().send_viewport_cmd(ViewportCommand::WindowLevel(if self.crepuscolo.always_on_top {
-                    WindowLevel::AlwaysOnTop
-                } else {
-                    WindowLevel::Normal
-                }));
-                self.toast(
-                    if self.crepuscolo.always_on_top {
-                        "Window pinned Always On Top"
-                    } else {
-                        "Always On Top disabled"
-                    },
-                    false,
-                );
-            }
-        }
-
-        // 16. Focus / Zen Mode
-        if cfg.focus_mode && self.rencord.enabled("FocusMode").is_some() {
-            let on = self.crepuscolo.focus_mode;
-            let tip = if on {
-                "Focus Mode: ON — click or press Ctrl+Shift+F to restore sidebars"
-            } else {
-                "Focus / Zen Mode (Ctrl+Shift+F) — hide sidebars for distraction-free chat"
-            };
-            if draw_btn(ui, "tb_focus", "\u{EA3A}", "Zen", tip, on, Color32::from_rgb(0x2d, 0x7d, 0x46)).is_some() {
-                self.toggle_focus_mode();
-            }
-        }
-
-        // 17. Quick Audio & Stream Panel
-        if cfg.quick_audio && self.rencord.enabled("QuickAudioControls").is_some() {
-            let open = matches!(self.crepuscolo.popover, Some((TopBarPopover::QuickAudio, _, _)));
-            let live = self.go_live.is_some();
-            let tip = if live {
-                "Quick Audio & Live Stream HUD (Streaming LIVE)"
-            } else {
-                "Quick Audio, Push-to-Talk & Stream Controls"
-            };
-            if let Some(r) = draw_btn(
-                ui,
-                "tb_quick_audio",
-                "\u{E7F6}",
-                if live { "LIVE" } else { "Audio" },
-                tip,
-                open || live,
-                if live { crate::golive::LIVE_RED } else { t.accent },
-            ) {
-                self.toggle_topbar_popover(TopBarPopover::QuickAudio, pos2(r.right(), bar.bottom() + 4.0), frame_now);
-            }
-        }
-
-        // 18. Quick Screenshot & Attach
-        if cfg.screenshot && self.rencord.enabled("QuickScreenshot").is_some() {
-            let busy = self.crepuscolo.screenshot_rx.is_some();
-            let tip = "Quick Screenshot — capture your screen and attach it straight to the active chat";
-            if draw_btn(ui, "tb_shot", "\u{E722}", if busy { "..." } else { "Shot" }, tip, busy, t.accent).is_some() && !busy {
-                self.take_quick_screenshot();
-            }
-        }
-
-        // 19. Quick Snippets & Macros
-        if cfg.snippets && self.rencord.enabled("QuickSnippets").is_some() {
-            let tip = format!("Quick Snippets ({} templates, type ;trigger to auto-expand)", self.crepuscolo.snippets.len());
-            if draw_btn(ui, "tb_snippets", icon::BOLT, "Snip", &tip, self.crepuscolo.snippets_open, t.accent).is_some() {
-                self.crepuscolo.snippets_open = !self.crepuscolo.snippets_open;
-            }
-        }
-
-        // 20. Custom Rich Presence Studio
-        if cfg.custom_rpc && self.rencord.enabled("CustomRPC").is_some() {
-            let active = self.rpc_activities.contains_key(&u64::MAX);
-            let tip = if active {
-                "Custom Rich Presence: ACTIVE (click to edit or clear)"
-            } else {
-                "Custom Rich Presence Studio (set custom Playing/Watching/Listening status)"
-            };
-            if draw_btn(ui, "tb_rpc", icon::GAME_CONTROLLER, "RPC", tip, active || self.crepuscolo.rpc_open, t.accent).is_some() {
-                self.crepuscolo.rpc_open = !self.crepuscolo.rpc_open;
-            }
-        }
-
-        // 21. Saved Messages ("Save for Later" Bookmarks)
-        if cfg.bookmarks {
-            let count = self.crepuscolo.bookmarks.len();
-            let tip = if count == 0 {
-                "Saved for Later (right-click any message → Save for Later)".to_string()
-            } else {
-                format!("Saved for Later ({count} saved message{})", if count == 1 { "" } else { "s" })
-            };
-            let lbl = if count > 0 { format!("Saved ({count})") } else { "Saved".to_string() };
-            let open = self.inbox.is_some() && self.inbox_tab == super::inbox::Tab::Saved;
-            if draw_btn(ui, "tb_bookmarks", "\u{E8A4}", &lbl, &tip, open, t.accent).is_some() {
-                self.toggle_inbox(pos2(ui.ctx().screen_rect().right() - 100.0, bar.bottom() + 4.0), super::inbox::Tab::Saved);
-            }
-        }
-
-        // 22. Chat Exporter
-        if cfg.exporter && self.rencord.enabled("ChatExporter").is_some() {
-            let tip = "Export current channel or DM messages to Markdown, HTML, or JSON";
-            if draw_btn(ui, "tb_export", icon::DOWNLOAD, "Export", tip, self.crepuscolo.exporter_open, t.accent).is_some() {
-                self.crepuscolo.export_format = self.rencord.setting_text("ChatExporter", "defaultFormat");
-                if self.crepuscolo.export_format.is_empty() {
-                    self.crepuscolo.export_format = "md".into();
-                }
-                self.crepuscolo.exporter_open = !self.crepuscolo.exporter_open;
-            }
-        }
-
-        if let Some(slot) = pill_slot {
-            if cursor_x < right_edge {
-                let pill_rect = Rect::from_min_max(pos2(cursor_x + 1.0, bar.center().y - 13.0), pos2(right_edge + 3.0, bar.center().y + 13.0));
-                ui.painter().set(
-                    slot,
-                    egui::Shape::rect_filled(pill_rect, Rounding::same(8.0), crate::style::overlay(0.07)),
-                );
-            }
-        }
-
-        *x = cursor_x - 4.0;
-    }
-
-    fn toggle_topbar_popover(&mut self, which: TopBarPopover, at: Pos2, frame: u64) {
-        if matches!(self.crepuscolo.popover, Some((w, _, _)) if w == which) {
-            self.crepuscolo.popover = None;
-        } else {
-            self.crepuscolo.popover = Some((which, at, frame));
-        }
-    }
-
     /// Render all Crepuscolo popovers and modal dialogs.
     pub fn crepuscolo_overlays(&mut self, ctx: &egui::Context) {
         self.topbar_popover_ui(ctx);
@@ -1149,77 +687,27 @@ impl RustCord {
 
     fn topbar_popover_ui(&mut self, ctx: &egui::Context) {
         let Some((which, at, opened_frame)) = self.crepuscolo.popover else { return };
+        if which == TopBarPopover::Tools {
+            return self.tools_menu_ui(ctx, at, opened_frame);
+        }
         let t = self.theme.clone();
         let mut close = ctx.input(|i| i.key_pressed(Key::Escape));
+        let mut back = false;
 
-        let area = egui::Area::new(egui::Id::new("crepuscolo_tb_popover"))
-            .order(Order::Tooltip)
+        let area = egui::Area::new(egui::Id::new(("crepuscolo_tb_popover", which as u8)))
+            .order(Order::Foreground)
             .pivot(Align2::RIGHT_TOP)
             .fixed_pos(at)
             .constrain(true)
             .show(ctx, |ui| {
-                Frame::none()
-                    .fill(t.bg_floating)
-                    .rounding(10.0)
-                    .stroke(Stroke::new(1.0_f32, t.border_subtle))
-                    .inner_margin(12.0)
+                popover_frame(&t)
                     .show(ui, |ui| match which {
-                        TopBarPopover::Customize => {
-                            ui.set_width(270.0);
-                            ui.label(bold("Customize Top-Right Bar").size(15.0).color(t.header_primary));
-                            ui.label(RichText::new("Pick which quick buttons appear in the title bar.").size(12.0).color(t.text_muted));
-                            ui.add_space(6.0);
-                            let mut changed = false;
-                            let tb = &mut self.crepuscolo.top_bar;
-                            changed |= ui.checkbox(&mut tb.labels, "Show names beside the icons").changed();
-                            ui.separator();
-                            ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                                changed |= ui.checkbox(&mut tb.fake_deafen, "FakeDeafen quick toggle").changed();
-                                changed |= ui.checkbox(&mut tb.accounts, "Switch Accounts dropdown").changed();
-                                changed |= ui.checkbox(&mut tb.token_login, "Token Login button").changed();
-                                changed |= ui.checkbox(&mut tb.plugins, "Quick Plugins popover (60 plugins)").changed();
-                                changed |= ui.checkbox(&mut tb.custom_rpc, "Custom Rich Presence Studio (RPC)").changed();
-                                changed |= ui.checkbox(&mut tb.bug_fixes, "Bug Fixes & Updates page").changed();
-                                changed |= ui.checkbox(&mut tb.bookmarks, "Saved for Later (Bookmarks)").changed();
-                                changed |= ui.checkbox(&mut tb.snippets, "Quick Snippets & Macros").changed();
-                                changed |= ui.checkbox(&mut tb.screenshot, "Quick Screenshot & Share").changed();
-                                changed |= ui.checkbox(&mut tb.quick_audio, "Quick Audio & Stream Dashboard").changed();
-                                changed |= ui.checkbox(&mut tb.focus_mode, "Focus / Zen Mode toggle").changed();
-                                changed |= ui.checkbox(&mut tb.exporter, "Chat Exporter (MD/HTML/JSON)").changed();
-                                changed |= ui.checkbox(&mut tb.silent_typing, "SilentTyping toggle").changed();
-                                changed |= ui.checkbox(&mut tb.silent_msg, "Silent Message toggle").changed();
-                                changed |= ui.checkbox(&mut tb.streamer_mode, "Streamer / Privacy Mode").changed();
-                                changed |= ui.checkbox(&mut tb.hide_dms, "Hide DMs panic toggle").changed();
-                                changed |= ui.checkbox(&mut tb.voice_logs, "Voice Activity Log viewer").changed();
-                                changed |= ui.checkbox(&mut tb.theme, "Theme quick switcher").changed();
-                                changed |= ui.checkbox(&mut tb.mark_read, "Mark All Read button").changed();
-                                changed |= ui.checkbox(&mut tb.compact, "Compact Chat toggle").changed();
-                                changed |= ui.checkbox(&mut tb.sounds, "Mute Notification Sounds").changed();
-                                changed |= ui.checkbox(&mut tb.always_on_top, "Always On Top window pin").changed();
-                            });
-                            if changed {
-                                self.crepuscolo.top_bar.save(self.config_dir.as_deref());
-                            }
-                        }
+                        TopBarPopover::Tools => {}
                         TopBarPopover::QuickPlugins => {
-                            ui.set_width(340.0);
-                            ui.horizontal(|ui| {
-                                ui.label(bold("Crepuscolo Plugins").size(15.0).color(t.header_primary));
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    ui.label(
-                                        RichText::new(format!("{} / {} enabled", self.rencord.enabled_count(), self.rencord.entries().len()))
-                                            .size(12.0)
-                                            .color(t.text_muted),
-                                    );
-                                });
-                            });
-                            ui.add_space(6.0);
-                            ui.add(
-                                TextEdit::singleline(&mut self.crepuscolo.quick_plugin_search)
-                                    .hint_text("Search 60 plugins...")
-                                    .desired_width(f32::INFINITY),
-                            );
-                            ui.add_space(6.0);
+                            ui.set_width(380.0);
+                            back = popover_title(ui, &t, "Plugins");
+                            super::guild_pages::form_input(ui, &t, &mut self.crepuscolo.quick_plugin_search, "Search plugins", 60, egui::Id::new("quick_plugin_search"), false);
+                            ui.add_space(12.0);
                             let q = self.crepuscolo.quick_plugin_search.trim().to_lowercase();
                             let mut toggles = Vec::new();
                             ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
@@ -1231,37 +719,26 @@ impl RustCord {
                                     {
                                         continue;
                                     }
-                                    ui.horizontal(|ui| {
-                                        let mut on = e.enabled;
-                                        if ui.checkbox(&mut on, "").changed() {
-                                            toggles.push((i, on));
-                                        }
-                                        ui.vertical(|ui| {
-                                            ui.label(RichText::new(e.meta.name).strong().size(13.0).color(t.header_primary));
-                                            ui.label(RichText::new(e.meta.description).size(11.0).color(t.text_muted));
-                                        });
-                                    });
-                                    ui.add_space(3.0);
+                                    let mut on = e.enabled;
+                                    if switch_row(ui, &t, e.meta.name, e.meta.description, &mut on) {
+                                        toggles.push((i, on));
+                                    }
+                                    ui.add_space(12.0);
                                 }
                             });
                             for (i, on) in toggles {
                                 self.rencord.set_enabled(i, on);
                             }
-                            ui.separator();
-                            if ui
-                                .add(Button::new(RichText::new("Open Full Plugins Settings").color(Color32::WHITE)).fill(t.accent))
-                                .on_hover_cursor(CursorIcon::PointingHand)
-                                .clicked()
-                            {
+                            ui.add_space(12.0);
+                            if super::settings::secondary_button(ui, &t, "All plugin settings").clicked() {
                                 self.settings_open = true;
                                 self.settings_tab = SettingsTab::Plugins;
                                 close = true;
                             }
                         }
                         TopBarPopover::SwitchAccounts => {
-                            ui.set_width(240.0);
-                            ui.label(bold("Switch Accounts").size(15.0).color(t.header_primary));
-                            ui.add_space(6.0);
+                            ui.set_width(264.0);
+                            back = popover_title(ui, &t, "Accounts");
                             let accounts = super::switch_accounts::listed_accounts(self);
                             let active = self.account.or(self.store.me_id());
                             if let Some(pick) = super::switch_accounts::flyout_rows(ui, &t, &accounts, active) {
@@ -1272,8 +749,7 @@ impl RustCord {
                                 close = true;
                             }
                             if self.rencord.enabled("TokenLogin").is_some() {
-                                ui.add_space(4.0);
-                                if ui.button("Log in with Token").on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                                if super::ctx_row(ui, &t, Some("\u{E8D7}"), "Log in with token", None, false, true).clicked() {
                                     self.crepuscolo.token_remember = self.rencord.setting_bool("TokenLogin", "rememberByDefault");
                                     self.crepuscolo.token_error = None;
                                     self.crepuscolo.token_login_open = true;
@@ -1282,9 +758,8 @@ impl RustCord {
                             }
                         }
                         TopBarPopover::ThemePicker => {
-                            ui.set_width(210.0);
-                            ui.label(bold("Theme").size(15.0).color(t.header_primary));
-                            ui.add_space(6.0);
+                            ui.set_width(240.0);
+                            back = popover_title(ui, &t, "Theme");
                             let current = if self.rencord.theme.base.is_empty() {
                                 "crepuscolo".to_string()
                             } else {
@@ -1298,16 +773,17 @@ impl RustCord {
                                 ("onyx", "Onyx"),
                                 ("light", "Light"),
                             ] {
-                                let sel = current == key;
                                 let preview = Theme::preset(key);
-                                ui.horizontal(|ui| {
-                                    let (sr, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-                                    ui.painter().rect_filled(sr, 4.0, preview.bg_primary);
-                                    ui.painter().rect_stroke(sr, 4.0, Stroke::new(1.0_f32, preview.accent));
-                                    if ui.selectable_label(sel, label).clicked() {
-                                        picked = Some(key);
-                                    }
-                                });
+                                let r = super::ctx_row(ui, &t, None, "", (current == key).then_some(icon::CHECK), false, true);
+                                // The theme in small: its frame with the page on it.
+                                let swatch = Rect::from_center_size(pos2(r.rect.left() + 26.0, r.rect.center().y), vec2(36.0, 22.0));
+                                ui.painter().rect(swatch, 6.0, preview.frame, Stroke::new(1.0_f32, overlay(0.3)));
+                                ui.painter().rect_filled(Rect::from_min_max(swatch.min + vec2(11.0, 4.0), swatch.max - vec2(3.0, 3.0)), 3.0, preview.bg_primary);
+                                ui.painter().circle_filled(pos2(swatch.left() + 6.0, swatch.center().y), 2.5, preview.accent);
+                                ui.painter().text(pos2(swatch.right() + 12.0, r.rect.center().y), Align2::LEFT_CENTER, label, medium(14.0), t.header_primary);
+                                if r.clicked() {
+                                    picked = Some(key);
+                                }
                             }
                             if let Some(key) = picked {
                                 self.prefs.theme_color = Some("none".into());
@@ -1321,38 +797,38 @@ impl RustCord {
                             }
                         }
                         TopBarPopover::QuickAudio => {
-                            ui.set_width(300.0);
-                            ui.label(bold("Audio & Screen Share").size(15.0).color(t.header_primary));
-                            ui.label(
-                                RichText::new(format!("Capture backend: {}", voice::screen_backend_name()))
-                                    .size(11.5)
-                                    .color(t.text_muted),
-                            );
-                            ui.add_space(8.0);
+                            ui.set_width(320.0);
+                            back = popover_title(ui, &t, "Audio and streaming");
                             let mut changed = false;
-                            ui.label(RichText::new(format!("Output Volume: {:.0}%", self.voice_ui.prefs.output_volume)).size(12.5).color(t.text_normal));
-                            changed |= ui.add(egui::Slider::new(&mut self.voice_ui.prefs.output_volume, 0.0..=200.0).show_value(false)).changed();
-                            ui.label(RichText::new(format!("Mic Volume: {:.0}%", self.voice_ui.prefs.input_volume)).size(12.5).color(t.text_normal));
-                            changed |= ui.add(egui::Slider::new(&mut self.voice_ui.prefs.input_volume, 0.0..=200.0).show_value(false)).changed();
+                            for (name, value) in [("Output volume", &mut self.voice_ui.prefs.output_volume), ("Microphone volume", &mut self.voice_ui.prefs.input_volume)] {
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new(name).font(medium(14.0)).color(t.header_primary));
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        ui.label(RichText::new(format!("{value:.0}%")).size(13.0).color(t.text_muted));
+                                    });
+                                });
+                                changed |= super::settings::volume_slider(ui, value, 200.0, 320.0).changed();
+                                ui.add_space(8.0);
+                            }
+                            changed |= switch_row(ui, &t, "Noise suppression", "", &mut self.voice_ui.prefs.voice_isolation);
                             ui.add_space(6.0);
-                            changed |= ui.checkbox(&mut self.voice_ui.prefs.voice_isolation, "Noise Suppression (RNNoise)").changed();
-                            if ui.checkbox(&mut self.voice_ui.prefs.echo_cancellation, "Echo Cancellation (AEC3)").changed() {
+                            let own = switch_row(ui, &t, "Echo cancellation", "", &mut self.voice_ui.prefs.echo_cancellation);
+                            ui.add_space(6.0);
+                            let own = switch_row(ui, &t, "Automatic gain", "", &mut self.voice_ui.prefs.automatic_gain_control) || own;
+                            if own {
                                 self.voice_ui.prefs.custom_profile = true;
                                 changed = true;
                             }
-                            if ui.checkbox(&mut self.voice_ui.prefs.automatic_gain_control, "Automatic Gain Control").changed() {
-                                self.voice_ui.prefs.custom_profile = true;
-                                changed = true;
-                            }
-                            changed |= ui.checkbox(&mut self.voice_ui.prefs.push_to_talk, "Push to Talk (Global X11)").changed();
+                            ui.add_space(6.0);
+                            changed |= switch_row(ui, &t, "Push to talk", "", &mut self.voice_ui.prefs.push_to_talk);
                             if self.voice_ui.prefs.push_to_talk {
                                 let kname = crate::hotkey::name(self.voice_ui.prefs.ptt_key);
-                                ui.label(RichText::new(format!("PTT Key: {kname}")).size(11.5).color(t.text_muted));
+                                ui.label(RichText::new(format!("Key: {kname}")).size(12.5).color(t.text_muted));
                             }
                             if changed {
                                 self.voice_ui.changed();
                             }
-                            ui.separator();
+                            super::ctx_separator(ui, &t);
                             if let Some(gl) = &self.go_live {
                                 if let Some(h) = &gl.handle {
                                     let st = h.stats();
@@ -1371,25 +847,17 @@ impl RustCord {
                                     );
                                 }
                                 ui.add_space(4.0);
-                                if ui
-                                    .add(Button::new(RichText::new("Stop Screen Share").color(Color32::WHITE)).fill(crate::golive::LIVE_RED))
-                                    .on_hover_cursor(CursorIcon::PointingHand)
-                                    .clicked()
-                                {
+                                if super::settings::action_button(ui, &t, "Stop sharing", super::settings::ButtonKind::Critical).clicked() {
                                     self.stop_go_live();
                                     close = true;
                                 }
                             } else if self.can_go_live() {
-                                if ui
-                                    .add(Button::new(RichText::new("Share Screen (Go Live)").color(Color32::WHITE)).fill(t.accent))
-                                    .on_hover_cursor(CursorIcon::PointingHand)
-                                    .clicked()
-                                {
+                                if super::settings::action_button(ui, &t, "Share your screen", super::settings::ButtonKind::Primary).clicked() {
                                     self.open_share_picker();
                                     close = true;
                                 }
                             } else {
-                                ui.label(RichText::new("Join a voice channel to start Go Live screen sharing.").size(11.5).color(t.text_muted));
+                                ui.label(RichText::new("Join a voice channel to share your screen.").size(13.0).color(t.text_muted));
                             }
                         }
                     });
@@ -1398,7 +866,9 @@ impl RustCord {
 
         let clicked_outside = ctx.cumulative_pass_nr() > opened_frame
             && ctx.input(|i| i.pointer.any_click() && i.pointer.interact_pos().is_some_and(|p| !pop_rect.contains(p)));
-        if close || clicked_outside {
+        if back {
+            self.crepuscolo.popover = Some((TopBarPopover::Tools, at, ctx.cumulative_pass_nr()));
+        } else if close || clicked_outside {
             self.crepuscolo.popover = None;
         }
     }
@@ -1658,23 +1128,6 @@ impl RustCord {
         if close {
             self.crepuscolo.raw_modal = None;
         }
-    }
-
-    /// Render the Crepuscolo badge pill for a plugin origin (`Vencord`, `BetterDiscord`, `Vencord / BD`, `Crepuscolo`).
-    pub(super) fn paint_origin_badge(ui: &mut Ui, origin: rencord::PluginOrigin, t: &Theme) {
-        let (bg, fg) = match origin {
-            rencord::PluginOrigin::Vencord => (Color32::from_rgb(0x58, 0x65, 0xf2), Color32::WHITE),
-            rencord::PluginOrigin::BetterDiscord => (Color32::from_rgb(0x3e, 0x82, 0xe5), Color32::WHITE),
-            rencord::PluginOrigin::VencordBd => (Color32::from_rgb(0x7c, 0x3a, 0xed), Color32::WHITE),
-            rencord::PluginOrigin::Crepuscolo => (t.accent, Color32::WHITE),
-        };
-        ui.label(
-            RichText::new(format!(" {} ", origin.label()))
-                .size(10.5)
-                .strong()
-                .color(fg)
-                .background_color(bg),
-        );
     }
 
     // -------------------------------------------------------------------------
@@ -2014,7 +1467,7 @@ impl RustCord {
                             };
                             Frame::none()
                                 .fill(t.bg_floating)
-                                .rounding(8.0)
+                                .rounding(crate::style::MENU_ROUND)
                                 .inner_margin(10.0)
                                 .stroke(Stroke::new(1.0_f32, t.border_subtle))
                                 .show(ui, |ui| {
@@ -2135,7 +1588,7 @@ impl RustCord {
                                 }
                                 Frame::none()
                                     .fill(t.bg_floating)
-                                    .rounding(8.0)
+                                    .rounding(crate::style::MENU_ROUND)
                                     .inner_margin(8.0)
                                     .show(ui, |ui| {
                                         ui.set_width(ui.available_width());

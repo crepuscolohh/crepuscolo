@@ -79,7 +79,7 @@ impl RustCord {
             .show(ctx, |ui| {
                 Frame::none()
                     .fill(t.bg_floating)
-                    .rounding(8.0)
+                    .rounding(crate::style::MENU_ROUND)
                     .stroke(Stroke::new(1.0_f32, t.border_subtle))
                     .shadow(shadow())
                     .inner_margin(Margin::symmetric(6.0, 6.0))
@@ -687,8 +687,8 @@ fn create_channel_dialog(
 
 /// Small section label above a field.
 fn field(ui: &mut Ui, t: &crate::style::Theme, label: &str) {
-    ui.label(bold(label).size(12.0).color(t.header_secondary));
-    ui.add_space(4.0);
+    ui.label(egui::RichText::new(crate::style::sentence_case(label)).font(crate::style::medium(14.0)).color(t.header_primary));
+    ui.add_space(6.0);
 }
 
 /// The dimmed app behind a dialog. It takes the pointer: a click off the

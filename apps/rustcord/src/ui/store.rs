@@ -58,14 +58,13 @@ fn paint_orb(ui: &Ui, center: egui::Pos2, r: f32) {
     p.add(egui::Shape::convex_polygon(star, Color32::WHITE, Stroke::NONE));
 }
 
-/// The 48px page header: icon, title, bottom border. `right` draws on the right.
+/// The page header: icon, title. `right` draws on the right.
 fn page_header(ui: &mut Ui, t: &Theme, id: &str, glyph: &str, title: &str, add: impl FnOnce(&mut Ui)) {
     TopBottomPanel::top(egui::Id::new(id))
-        .exact_height(48.0)
+        .exact_height(super::HEADER)
+        .show_separator_line(false)
         .frame(Frame::none().fill(t.bg_primary).inner_margin(Margin::symmetric(16.0, 0.0)))
         .show_inside(ui, |ui| {
-            let full = ui.max_rect().expand2(vec2(16.0, 0.0));
-            ui.painter().hline(full.x_range(), full.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 ui.label(RichText::new(glyph).font(icon_font(20.0)).color(t.text_muted));
@@ -222,10 +221,10 @@ impl RustCord {
         let w = w.min(h * vw.max(1) as f32 / vh.max(1) as f32);
         let area = egui::Area::new(egui::Id::new("quest_video")).order(egui::Order::Foreground).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
             ui.ctx().move_to_top(ui.layer_id());
-            Frame::none().fill(t.bg_secondary).rounding(12.0).stroke(Stroke::new(1.0_f32, t.border_subtle)).inner_margin(Margin::same(16.0)).show(ui, |ui| {
+            Frame::none().fill(t.bg_secondary).rounding(12.0).inner_margin(Margin::same(16.0)).show(ui, |ui| {
                 ui.set_width(w);
                 ui.horizontal(|ui| {
-                    let heading = if plain { title.to_uppercase() } else { format!("{} QUEST", title.to_uppercase()) };
+                    let heading = if plain { title.to_string() } else { format!("{title} quest") };
                     ui.label(RichText::new(heading).font(strong(13.0)).color(crate::style::brand_text()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(RichText::new(icon::CLOSE).font(icon_font(12.0)).color(t.header_primary)).fill(overlay(0.12)).rounding(8.0)).on_hover_text(if plain { "Close" } else { "Close (progress so far is kept)" }).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
@@ -493,12 +492,12 @@ impl RustCord {
         CentralPanel::default().frame(Frame::none().fill(t.bg_primary).inner_margin(Margin::symmetric(32.0, 0.0))).show_inside(ui, |ui| {
             ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.add_space(28.0);
-                // "GOOD EVENING," + you.
+                // "Good evening," + you.
                 let hour = chrono::Timelike::hour(&chrono::Local::now());
                 let greeting = match hour {
-                    5..=11 => "GOOD MORNING,",
-                    12..=17 => "GOOD AFTERNOON,",
-                    _ => "GOOD EVENING,",
+                    5..=11 => "Good morning,",
+                    12..=17 => "Good afternoon,",
+                    _ => "Good evening,",
                 };
                 ui.label(RichText::new(greeting).font(strong(34.0)).color(t.header_primary));
                 ui.add_space(10.0);
@@ -533,7 +532,7 @@ impl RustCord {
                     }
                 }
                 ui.add_space(32.0);
-                ui.label(RichText::new("YOUR NITRO PERKS").font(strong(22.0)).color(t.header_primary));
+                ui.label(RichText::new("Your Nitro perks").font(strong(22.0)).color(t.header_primary));
                 ui.add_space(14.0);
                 let perks: [(&str, &str, &str); 8] = [
                     ("\u{E76E}", "Custom Emoji Anywhere", "Use custom and animated emoji in every server and DM."),
@@ -553,7 +552,7 @@ impl RustCord {
                         ui.spacing_mut().item_spacing.x = gap;
                         for (glyph, title, text) in row {
                             let (r, _) = ui.allocate_exact_size(vec2(card_w, 132.0), Sense::hover());
-                            ui.painter().rect(r, 12.0, t.bg_secondary, Stroke::new(1.0_f32, overlay(0.12)));
+                            ui.painter().rect_filled(r, 12.0, t.bg_secondary);
                             let c = pos2(r.left() + 34.0, r.top() + 34.0);
                             ui.painter().circle_filled(c, 18.0, NITRO_PINK.gamma_multiply(0.18));
                             ui.painter().text(c, Align2::CENTER_CENTER, *glyph, icon_font(17.0), NITRO_PINK);
@@ -642,8 +641,8 @@ fn orbs_banner(ui: &mut Ui) -> Option<StoreAction> {
         paint_orb(ui, pos2(rect.left() + rect.width() * dx, rect.top() + rect.height() * dy), r);
     }
     let x = rect.left() + 28.0;
-    ui.painter().text(pos2(x, rect.top() + 48.0), Align2::LEFT_CENTER, "INTRODUCING", strong(30.0), Color32::WHITE);
-    ui.painter().text(pos2(x, rect.top() + 84.0), Align2::LEFT_CENTER, "DISCORD ORBS", strong(30.0), Color32::WHITE);
+    ui.painter().text(pos2(x, rect.top() + 48.0), Align2::LEFT_CENTER, "Introducing", strong(30.0), Color32::WHITE);
+    ui.painter().text(pos2(x, rect.top() + 84.0), Align2::LEFT_CENTER, "Discord Orbs", strong(30.0), Color32::WHITE);
     ui.painter().text(pos2(x, rect.top() + 116.0), Align2::LEFT_CENTER, "Reward Your Play. Earn through Quests. Spend in the Shop.", FontId::proportional(14.0), crate::style::rgba(255, 255, 255, 220));
     let br = Rect::from_min_size(pos2(x, rect.top() + 136.0), vec2(150.0, 36.0));
     if button_at(ui, br, egui::Id::new("orbs_shop"), "Explore Orbs Shop", Color32::WHITE, Color32::from_gray(225), Color32::from_rgb(0x1e, 0x1f, 0x22)).clicked() {
@@ -661,7 +660,7 @@ fn quest_tile(ui: &mut Ui, t: &Theme, q: &Quest, w: f32, nitro: bool, now: chron
         return None;
     }
     let p = ui.painter();
-    p.rect(rect, 12.0, t.bg_secondary, Stroke::new(1.0_f32, overlay(0.12)));
+    p.rect_filled(rect, 12.0, t.bg_secondary);
     // Hero.
     let hero = Rect::from_min_size(rect.min, vec2(w, 140.0));
     let top_round = egui::Rounding { nw: 12.0, ne: 12.0, sw: 0.0, se: 0.0 };
@@ -697,7 +696,7 @@ fn quest_tile(ui: &mut Ui, t: &Theme, q: &Quest, w: f32, nitro: bool, now: chron
     // Body.
     let x = rect.left() + 16.0;
     let mut y = hero.bottom() + 18.0;
-    let name = format!("{} QUEST", q.config.messages.quest_name.trim().to_uppercase());
+    let name = format!("{} quest", q.config.messages.quest_name.trim());
     let clip = ui.painter().with_clip_rect(Rect::from_min_max(pos2(x, hero.bottom()), pos2(rect.right() - 16.0, rect.bottom())));
     clip.text(pos2(x, y), Align2::LEFT_CENTER, name, strong(12.0), crate::style::brand_text());
     y += 16.0;
@@ -824,7 +823,7 @@ fn product_card(ui: &mut Ui, t: &Theme, p: &ShopProduct, w: f32, me: &discord::m
         return None;
     }
     let hovered = resp.hovered();
-    ui.painter().rect(rect, 12.0, if hovered { t.bg_secondary_alt } else { t.bg_secondary }, Stroke::new(1.0_f32, if hovered { overlay(0.24) } else { overlay(0.12) }));
+    ui.painter().rect(rect, 12.0, if hovered { t.bg_secondary_alt } else { t.bg_secondary }, Stroke::NONE);
     let stage = Rect::from_min_size(rect.min + vec2(8.0, 8.0), vec2(w - 16.0, w - 16.0));
     ui.painter().rect_filled(stage, 8.0, t.bg_tertiary);
     let kind = if p.kind == 1000 { p.items.first().map_or(1000, |i| i.kind as u32) } else { p.kind };

@@ -1199,7 +1199,7 @@ impl RustCord {
         let cam_ready = self.voice.as_ref().is_some_and(|v| v.connected);
         let fill = if cam_on { VOICE_GREEN } else { crate::ui::soundboard::button_fill(self.camera.pending, cr.hovered(), t) };
         ui.painter().rect_filled(cam, 8.0, fill);
-        ui.painter().rect_stroke(cam, 8.0, Stroke::new(1.0_f32, rgba(151, 151, 159, 10)));
+        ui.painter().rect_stroke(cam, 8.0, Stroke::new(1.0_f32, crate::style::veil(10)));
         let fg = if cam_on { Color32::WHITE } else if cam_ready { t.header_primary } else { t.text_muted };
         ui.painter().text(cam.center(), Align2::CENTER_CENTER, crate::camera::CAMERA, icon_font(18.0), fg);
         let tip = if cam_on { "Turn Off Camera" } else if self.camera.pending { "Starting your camera…" } else if cam_ready { "Turn On Camera" } else { "Turn On Camera (once you're connected)" };
@@ -1210,7 +1210,7 @@ impl RustCord {
         let sr = ui.interact(share, egui::Id::new("voice_panel_share"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
         let fill = if live { crate::golive::LIVE_RED } else { crate::ui::soundboard::button_fill(false, sr.hovered(), t) };
         ui.painter().rect_filled(share, 8.0, fill);
-        ui.painter().rect_stroke(share, 8.0, Stroke::new(1.0_f32, rgba(151, 151, 159, 10)));
+        ui.painter().rect_stroke(share, 8.0, Stroke::new(1.0_f32, crate::style::veil(10)));
         let fg = if live { Color32::WHITE } else if can_share { t.header_primary } else { t.text_muted };
         ui.painter().text(share.center(), Align2::CENTER_CENTER, crate::golive::SCREEN, icon_font(18.0), fg);
         let tip = if live { "Stop Streaming" } else if can_share { "Share Your Screen" } else { "Share Your Screen (once you're connected)" };
@@ -1219,7 +1219,7 @@ impl RustCord {
         let br = ui.interact(sb, egui::Id::new("voice_panel_soundboard"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
         let sb_open = self.soundboard_open();
         ui.painter().rect_filled(sb, 8.0, crate::ui::soundboard::button_fill(sb_open, br.hovered(), t));
-        ui.painter().rect_stroke(sb, 8.0, Stroke::new(1.0_f32, rgba(151, 151, 159, 10)));
+        ui.painter().rect_stroke(sb, 8.0, Stroke::new(1.0_f32, crate::style::veil(10)));
         ui.painter().text(sb.center(), Align2::CENTER_CENTER, crate::ui::soundboard::SOUNDBOARD, icon_font(18.0), t.header_primary);
         self.soundboard_anchor(sb);
         if br.on_hover_text("Open Soundboard").clicked() {

@@ -3621,7 +3621,7 @@ impl RustCord {
         }
         let ppp = self.ctx.pixels_per_point();
         let Some(v) = &self.login_view else {
-            match crate::login_view::LoginView::open(frame, &self.ctx, rect, ppp, self.theme.bg_tertiary) {
+            match crate::login_view::LoginView::open(frame, &self.ctx, rect, ppp, self.theme.bg_primary) {
                 Ok(v) => {
                     log::info!("login: login page opened");
                     self.login_view = Some(v);

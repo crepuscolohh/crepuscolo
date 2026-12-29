@@ -75,7 +75,7 @@ impl RustCord {
         let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let mut goto: Option<(Id, Option<Id>)> = None;
         let area = egui::Area::new(egui::Id::new("inbox_popout")).order(Order::Foreground).pivot(Align2::RIGHT_TOP).fixed_pos(inbox.at).constrain(true).show(ctx, |ui| {
-            Frame::none().fill(t.surface_high).rounding(8.0).stroke(Stroke::new(1.0_f32, super::modal_border(&t))).show(ui, |ui| {
+            Frame::none().fill(t.surface_high).rounding(crate::style::MENU_ROUND).stroke(Stroke::new(1.0_f32, super::modal_border(&t))).show(ui, |ui| {
                 ui.set_width(560.0);
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 self.inbox_header(ui, &t);
@@ -109,7 +109,6 @@ impl RustCord {
         let mid = head.top() + 33.0;
         ui.painter().text(pos2(head.left() + 26.0, mid), Align2::CENTER_CENTER, icon::INBOX, icon_font(20.0), t.header_primary);
         ui.painter().text(pos2(head.left() + 44.0, mid), Align2::LEFT_CENTER, "Inbox", strong(20.0), t.header_primary);
-        ui.painter().hline(head.x_range(), head.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
         let mut x = head.left() + 16.0;
         for (tab, label) in [(Tab::Unreads, "Unreads"), (Tab::Mentions, "Mentions"), (Tab::Saved, "Saved")] {
             let galley = ui.painter().layout_no_wrap(label.into(), strong(14.0), Color32::PLACEHOLDER);

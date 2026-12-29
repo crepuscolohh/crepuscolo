@@ -68,7 +68,7 @@ fn shadow() -> Shadow {
 
 /// The darker fill of the search box, server rail and footer.
 fn sunken(t: &Theme) -> Color32 {
-    t.bg_secondary.lerp_to_gamma(Color32::BLACK, 0.3)
+    t.bg_floating.lerp_to_gamma(Color32::BLACK, 0.3)
 }
 
 fn signature(parts: impl Hash) -> u64 {
@@ -159,7 +159,7 @@ fn search_field(ui: &mut Ui, t: &Theme, text: &mut String, hint: &str, salt: &st
     let rect = ui.max_rect();
     let id = egui::Id::new(("expr_search", salt));
     let focused = ui.memory(|m| m.has_focus(id));
-    ui.painter().rect(rect, 8.0, sunken(t), Stroke::new(1.0_f32, if focused { t.accent } else { t.border_subtle }));
+    ui.painter().rect(rect, 8.0, sunken(t), if focused { Stroke::new(1.0_f32, t.accent) } else { Stroke::NONE });
     ui.painter().text(pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, icon::SEARCH, icon_font(14.0), t.text_muted);
     let clear_w = if text.is_empty() { 0.0 } else { 28.0 };
     let edit_rect = Rect::from_min_max(pos2(rect.left() + 28.0, rect.top()), pos2(rect.right() - 8.0 - clear_w, rect.bottom()));
@@ -461,7 +461,6 @@ fn skin_tone_selector(ui: &mut Ui, t: &Theme, button: Rect, salt: &str) {
 fn footer(ui: &Ui, t: &Theme, rect: Rect, picture: Option<&str>, title: &str, sub: &str, badge: Option<&Badge>) {
     let rounding = egui::Rounding { nw: 0.0, ne: 0.0, sw: 7.0, se: 7.0 };
     ui.painter().rect_filled(rect, rounding, sunken(t));
-    ui.painter().hline(rect.x_range(), rect.top(), Stroke::new(1.0_f32, t.border_subtle));
     // (The rail's column runs down through it: the content starts after.)
     let mut x = rect.left() + RAIL + 16.0;
     if let Some(u) = picture {
@@ -1162,13 +1161,12 @@ impl RustCord {
             .fixed_pos(pos)
             .constrain(true)
             .show(ctx, |ui| {
-                Frame::none().fill(t.bg_secondary).rounding(8.0).stroke(Stroke::new(1.0_f32, t.border_subtle)).shadow(shadow()).show(ui, |ui| {
+                Frame::none().fill(t.bg_floating).rounding(crate::style::MENU_ROUND).stroke(Stroke::new(1.0_f32, t.border_subtle)).shadow(shadow()).show(ui, |ui| {
                     ui.set_width(w);
                     ui.set_height(h);
                     let full = Rect::from_min_size(ui.max_rect().min, vec2(w, h));
                     let rects = panel_rects(full, true, tab != ExpressionTab::Gifs);
                     switch = tab_pills(ui, &t, rects.tabs, tab);
-                    ui.painter().hline(full.x_range(), rects.body.top(), Stroke::new(1.0_f32, t.border_subtle));
                     match tab {
                         ExpressionTab::Gifs => self.gif_tab(ui, &t, &rects, focus),
                         ExpressionTab::Stickers => self.sticker_tab(ui, &t, &rects, focus),

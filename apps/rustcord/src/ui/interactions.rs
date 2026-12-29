@@ -273,7 +273,7 @@ impl RustCord {
                         ui.spacing_mut().item_spacing.x = 8.0;
                         let bw = (w - 8.0) / 2.0;
                         let (r, b) = ui.allocate_exact_size(vec2(bw, 40.0), Sense::click());
-                        ui.painter().rect(r, 8.0, crate::style::rgba(151, 151, 159, if b.hovered() { 51 } else { 31 }), Stroke::new(1.0_f32, crate::style::overlay(0.04)));
+                        ui.painter().rect(r, 8.0, crate::style::veil(if b.hovered() { 51 } else { 31 }), Stroke::new(1.0_f32, crate::style::overlay(0.04)));
                         ui.painter().text(r.center(), Align2::CENTER_CENTER, "Cancel", medium(16.0), Color32::from_rgb(251, 251, 251));
                         close |= b.on_hover_cursor(CursorIcon::PointingHand).clicked();
                         let on = ready && !busy;

@@ -946,10 +946,10 @@ impl RustCord {
             .map(|d| d.with_timezone(&chrono::Local).format("%-d %b %Y").to_string())
             .unwrap_or_default();
         let tiles = [
-            ("MEMBERS", grouped(vu64(v, "approximate_member_count"))),
-            ("ONLINE", grouped(vu64(v, "approximate_presence_count"))),
-            ("BOOSTS", format!("{} (Level {})", grouped(boosts), vu64(v, "premium_tier"))),
-            ("CREATED", created),
+            ("Members", grouped(vu64(v, "approximate_member_count"))),
+            ("Online", grouped(vu64(v, "approximate_presence_count"))),
+            ("Boosts", format!("{} (Level {})", grouped(boosts), vu64(v, "premium_tier"))),
+            ("Created", created),
         ];
         ui.columns(tiles.len(), |cols| {
             for (ui, (label, value)) in cols.iter_mut().zip(tiles) {

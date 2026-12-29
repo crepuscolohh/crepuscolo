@@ -142,7 +142,7 @@ fn mention_badge(ui: &Ui, anchor: egui::Pos2, count: u32, row: u64) {
     let w = (galley.size().x + 8.0).max(16.0);
     let r = Rect::from_center_size(anchor, vec2(w, 16.0));
     // (In lists Discord's badge has no ring.)
-    ui.painter().rect_filled(r, 8.0, BADGE_RED);
+    ui.painter().rect_filled(r, 8.0, crate::style::badge());
     ui.painter().galley(r.center() - galley.size() / 2.0, galley, Color32::WHITE);
     if size != 1.0 {
         mark.place(ui.ctx(), motion::scaled(r.center(), size), 1.0);
@@ -181,7 +181,7 @@ struct IconArgs<'a> {
 
 /// Discord's grey tile behind Home, Favourites and icon-less servers.
 fn rail_tile() -> Color32 {
-    crate::style::rgba(150, 150, 160, 51)
+    crate::style::veil(51)
 }
 
 /// The red count in a server icon's bottom-right corner (Discord: 16 px tall,
@@ -196,9 +196,9 @@ fn rail_badge(ui: &Ui, t: &Theme, icon: Rect, count: u32, key: u64) {
     let galley = ui.painter().layout_no_wrap(text, FontId::new(12.0, egui::FontFamily::Name(crate::style::BOLD.into())), Color32::WHITE);
     let w = (galley.size().x + 8.0).max(16.0);
     let r = Rect::from_min_max(pos2(icon.right() - w, icon.bottom() - 16.0), icon.right_bottom());
-    let ring = super::theme_surface_color(ui.ctx(), r.center(), super::surface::FRAME, t, t.bg_tertiary);
+    let ring = super::theme_surface_color(ui.ctx(), r.center(), super::surface::FRAME, t, t.frame);
     ui.painter().rect_filled(r.expand(3.0), 11.0, ring);
-    ui.painter().rect_filled(r, 8.0, BADGE_RED);
+    ui.painter().rect_filled(r, 8.0, crate::style::badge());
     ui.painter().galley(r.center() - galley.size() / 2.0, galley, Color32::WHITE);
     if size != 1.0 {
         mark.place(ui.ctx(), motion::scaled(r.center(), size), 1.0);
@@ -214,9 +214,6 @@ fn rail_pill(ui: &Ui, t: &Theme, icon: Rect, key: u64, height: f32) {
         ui.painter().rect_filled(r, 4.0_f32.min(h / 2.0), t.header_primary);
     }
 }
-
-/// Discord's mention-badge red (--status-danger in the refresh).
-const BADGE_RED: Color32 = Color32::from_rgb(210, 45, 57);
 
 /// Whether a rail row is drawn: only those in view, and the five or so just
 /// above and below it, so their pictures have loaded before they scroll in.
@@ -275,9 +272,9 @@ fn server_icon(ui: &mut Ui, t: &Theme, a: IconArgs) -> Response {
     if a.voice {
         // 16 px dark circle in the top-right corner, cut out of the icon.
         let c = pos2(icon_rect.right() - 8.0, icon_rect.top() + 8.0);
-        let ring = super::theme_surface_color(ui.ctx(), c, super::surface::FRAME, t, t.bg_tertiary);
+        let ring = super::theme_surface_color(ui.ctx(), c, super::surface::FRAME, t, t.frame);
         ui.painter().circle_filled(c, 10.0, ring);
-        ui.painter().circle_filled(c, 8.0, Color32::from_rgb(28, 27, 29));
+        ui.painter().circle_filled(c, 8.0, ring.lerp_to_gamma(Color32::WHITE, 0.14));
         ui.painter().text(c, Align2::CENTER_CENTER, icon::VOICE, icon_font(11.0), Color32::WHITE);
     }
     resp
@@ -291,7 +288,7 @@ fn rail_button(ui: &mut Ui, t: &Theme, svg: &'static [u8], key: &str, on: bool) 
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let tile = Rect::from_min_size(pos2(rect.center().x - 20.0, rect.top()), vec2(40.0, 40.0));
     let hot = motion::hover(ui.ctx(), ("rail_hot", key), on || resp.hovered());
-    super::fill_squircle(ui.painter(), tile, motion::mix(crate::style::rgba(151, 151, 159, 31), t.accent, hot));
+    super::fill_squircle(ui.painter(), tile, motion::mix(crate::style::veil(31), t.accent, hot));
     // (Discord keeps the icon's colour on hover; only the tile changes.)
     egui::Image::new(super::add_server::tinted_svg(key, svg, t.text_normal)).paint_at(ui, Rect::from_center_size(tile.center(), vec2(20.0, 20.0)));
     rail_pill(ui, t, tile, egui::Id::new(key).value(), if on { 40.0 } else if resp.hovered() { 20.0 } else { 0.0 });
@@ -544,21 +541,6 @@ impl RustCord {
                 if rail_tip(home, &t, "Direct Messages").clicked() {
                     clicked = Some(None);
                 }
-                // ReadAllNotifications plugin: compact "READ" pill below Home.
-                if let Some(ra) = self.rencord.enabled("ReadAllNotifications") {
-                    let include_dms = ra.settings.bool("includeDms");
-                    ui.add_space(4.0);
-                    let (rr, rresp) = ui.allocate_exact_size(vec2(super::GUILD_BAR, 22.0), Sense::click());
-                    let pill = Rect::from_center_size(rr.center(), vec2(40.0, 20.0));
-                    let lit = motion::lit(&rresp);
-                    ui.painter().rect_filled(pill, 10.0, motion::mix(overlay(0.08), t.accent, lit));
-                    ui.painter().text(pill.center(), Align2::CENTER_CENTER, icon::CHECK, icon_font(11.0), motion::mix(t.text_muted, Color32::WHITE, lit));
-                    let tip = if include_dms { "Read All (servers & DMs)" } else { "Read All Servers" };
-                    if rail_tip(rresp.on_hover_cursor(egui::CursorIcon::PointingHand), &t, tip).clicked() {
-                        self.mark_all_read(include_dms);
-                    }
-                    ui.add_space(2.0);
-                }
                 // DMs with unread mentions, newest first, each with its count:
                 // a new one makes itself room.
                 let watching = motion::here(ui.ctx(), "rail");
@@ -667,7 +649,7 @@ impl RustCord {
                     let fid = folder_id.unwrap_or_default();
                     let fcolor = color
                         .map(|c| Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8))
-                        .unwrap_or(t.accent);
+                        .unwrap_or(t.interactive_normal);
                     let fname = name.clone().unwrap_or_else(|| "Server Folder".into());
                     let open = motion::open(ui.ctx(), ("rail_folder", fid), self.expanded_folders.contains(&fid));
                     if open > 0.0 {
@@ -776,7 +758,7 @@ impl RustCord {
             let resp = ui.interact(pill, egui::Id::new(("rail_new_pill", top)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
             let p = ui.painter();
             p.add(egui::Shape::rect_filled(pill.translate(vec2(0.0, 4.0)).expand(2.0), 14.0, Color32::from_black_alpha(26)));
-            p.rect(pill, 12.0, Color32::from_rgb(210, 45, 57), Stroke::new(1.0_f32, t.border_subtle));
+            p.rect_filled(pill, 12.0, crate::style::badge());
             p.text(pill.center(), Align2::CENTER_CENTER, "NEW", FontId::new(12.0, egui::FontFamily::Name(crate::style::BOLD.into())), Color32::WHITE);
             if resp.clicked() {
                 // Bring the icon to the middle of the list.
@@ -986,7 +968,7 @@ impl RustCord {
         let header = TopBottomPanel::top("sidebar_header")
             .exact_height(48.0)
             .show_separator_line(false)
-            .frame(Frame::none().fill(if banner.is_some() { Color32::TRANSPARENT } else { t.page(t.bg_secondary) }).inner_margin(Margin::symmetric(8.0, 0.0)))
+            .frame(Frame::none().fill(if banner.is_some() { Color32::TRANSPARENT } else { t.page(t.frame) }).inner_margin(Margin::symmetric(8.0, 0.0)))
             .show_inside(ui, |ui| {
                 let hr = ui.max_rect().expand2(vec2(8.0, 0.0));
                 if banner.is_some() {
@@ -1000,13 +982,11 @@ impl RustCord {
                                 }
                             }
                             None => {
-                                ui.painter().rect_filled(hr, 0.0, t.bg_secondary.gamma_multiply(glass * 0.92));
+                                ui.painter().rect_filled(hr, 0.0, t.frame.gamma_multiply(glass * 0.92));
                             }
                         }
                     }
                 }
-                // Hairline under the header (over a banner, only with the glass).
-                ui.painter().hline(hr.x_range(), hr.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle.gamma_multiply(glass)));
                 ui.horizontal_centered(|ui| {
                     // Widths below are exact; item spacing would push the row
                     // (and the resizable sidebar) wider than the panel.
@@ -1018,9 +998,10 @@ impl RustCord {
                         // Discord's grey button, label centred in 14 px medium.
                         let (r, b) = ui.allocate_exact_size(vec2(ui.available_width(), super::dense(32.0)), Sense::click());
                         let b = b.on_hover_cursor(egui::CursorIcon::PointingHand);
-                        let fill = motion::tint(&b, crate::style::rgba(148, 148, 156, 31), crate::style::rgba(148, 148, 156, 51));
-                        ui.painter().rect(r, 8.0, fill, Stroke::new(1.0_f32, crate::style::rgba(153, 153, 153, 10)));
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, "Find or start a conversation", crate::style::medium(14.0), t.header_primary);
+                        let fill = motion::tint(&b, overlay(0.1), overlay(0.16));
+                        ui.painter().rect_filled(r, 10.0, fill);
+                        ui.painter().text(pos2(r.left() + 18.0, r.center().y), Align2::CENTER_CENTER, icon::SEARCH, icon_font(13.0), t.interactive_normal);
+                        ui.painter().text(pos2(r.left() + 34.0, r.center().y), Align2::LEFT_CENTER, "Find or start a chat", crate::style::medium(14.0), t.interactive_normal);
                         open_switcher = b.clicked();
                     } else if real_guild.is_some() {
                         // Server name with its chevron (Discord's server menu), then
@@ -1111,7 +1092,7 @@ impl RustCord {
         // channel ever shows beside or below the panel.
         let list_gap = self.lists_bottom_gap() + 4.0;
         let (new_scroll_y, list_rect) = CentralPanel::default()
-            .frame(Frame::none().fill(if banner.is_some() { Color32::TRANSPARENT } else { t.page(t.bg_secondary) }))
+            .frame(Frame::none().fill(if banner.is_some() { Color32::TRANSPARENT } else { t.page(t.frame) }))
             .show_inside(ui, |ui| {
                 let mut area = ScrollArea::vertical()
                     .id_salt(("channel_list", list_of))
@@ -1797,12 +1778,8 @@ impl RustCord {
             None => {}
         }
 
-        // Divider 12 px under the pages, then "Direct Messages" (14 px medium).
-        ui.add_space(12.0);
-        let y = ui.cursor().top() + 0.5;
-        let x = ui.max_rect().x_range();
-        ui.painter().hline((x.min + 8.0)..=x.max, y, Stroke::new(1.0_f32, t.border_subtle));
-        ui.add_space(13.0);
+        // Room under the pages, then "Direct Messages" (14 px medium).
+        ui.add_space(20.0);
         let (hr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
         ui.painter().text(pos2(hr.left() + 16.0, hr.center().y), Align2::LEFT_CENTER, "Direct Messages", crate::style::medium(14.0), t.channel_default);
         let pr = Rect::from_center_size(pos2(hr.right() - 24.0, hr.center().y), vec2(18.0, 18.0));
@@ -1814,10 +1791,10 @@ impl RustCord {
         if self.hide_dms_active() {
             ui.add_space(16.0);
             Frame::none().inner_margin(Margin::symmetric(16.0, 8.0)).show(ui, |ui| {
-                ui.label(bold("Direct Messages Hidden").size(13.5).color(t.header_primary));
+                ui.label(bold("Direct messages are hidden").size(13.5).color(t.header_primary));
                 ui.add_space(4.0);
                 ui.label(
-                    egui::RichText::new("Hidden by HideDMs plugin. Disable it in Plugins or the Top-Right Bar to show DMs.")
+                    egui::RichText::new("Turn off Hide direct messages in Tools to see them again.")
                         .size(12.0)
                         .color(t.text_muted),
                 );
@@ -1878,7 +1855,7 @@ impl RustCord {
                 egui::Image::new(deco).paint_at(ui, av.expand(av.width() * 0.1));
             }
             if let Some(u) = recipient {
-                paint_status_dot(ui, av.right_bottom() - vec2(4.0, 4.0), 5.0, self.store.dot_status(u.id), if selected { t.bg_selected } else { t.bg_secondary });
+                paint_status_dot(ui, av.right_bottom() - vec2(4.0, 4.0), 5.0, self.store.dot_status(u.id), if selected { super::friends::over(t.frame, t.bg_selected) } else { t.frame });
             }
             // Discord: 16 px medium at 52 px (12 past the avatar), white when
             // hovered, selected or unread.
@@ -1917,7 +1894,7 @@ impl RustCord {
             if wave {
                 let b = Rect::from_min_size(pos2(inner.right() - 5.0 - wave_w, inner.center().y - 16.0), vec2(wave_w, 32.0));
                 let br = ui.interact(b, egui::Id::new(("dm_wave", id.0)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-                ui.painter().rect(b, 8.0, overlay(if br.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::rgba(151, 151, 159, 10)));
+                ui.painter().rect(b, 8.0, overlay(if br.hovered() { 0.2 } else { 0.12 }), Stroke::new(1.0_f32, crate::style::veil(10)));
                 super::paint_text_emoji(ui, ui.painter(), pos2(b.left() + 12.0, b.center().y), "\u{1f44b}  Wave", crate::style::medium(14.0), t.header_primary);
                 if br.on_hover_text(format!("Wave to {name}")).clicked() {
                     wave_dm = Some(id);
@@ -2160,11 +2137,11 @@ impl RustCord {
         let palette = me.as_ref().and_then(|m| m.nameplate_color()).map(|c| Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8));
         let plated = me.as_ref().is_some_and(|m| m.nameplate_url().is_some());
         if let Some(me) = &me {
-            super::paint_nameplate(ui, row, 8.0, me, super::Plate::Account, resp.hovered(), false, None);
+            super::paint_nameplate(ui, row, crate::style::MENU_ROUND, me, super::Plate::Account, resp.hovered(), false, None);
         }
         // Hover: the nameplate's colour at 20 % over a plate, else Discord's mod overlay.
         let plate_hover = palette.map(|c| crate::style::rgba(c.r(), c.g(), c.b(), 0x33));
-        ui.painter().rect_filled(area, 4.0, crate::ui::motion::mix(Color32::TRANSPARENT, if plated { plate_hover.unwrap_or(t.bg_hover) } else { t.bg_hover }, crate::ui::motion::lit_if(&resp, resp.hovered())));
+        ui.painter().rect_filled(area, 8.0, crate::ui::motion::mix(Color32::TRANSPARENT, if plated { plate_hover.unwrap_or(t.bg_hover) } else { t.bg_hover }, crate::ui::motion::lit_if(&resp, resp.hovered())));
         let av = Rect::from_min_size(pos2(area.left() + 4.0, cy - 16.0), vec2(32.0, 32.0));
         let avatar = me.as_ref().map(|m| super::avatar_uri(m, 64, resp.hovered())).or(avatar.clone());
         paint_avatar(ui, av, avatar, &name);
@@ -2177,7 +2154,7 @@ impl RustCord {
         }
         // The ring is Discord's cut-out: the panel's own colour under the dot.
         let dot = av.right_bottom() - vec2(5.0, 5.0);
-        let ring = super::theme_surface_color(ui.ctx(), dot, super::surface::PANEL, t, t.bg_secondary_alt);
+        let ring = super::theme_surface_color(ui.ctx(), dot, super::surface::PANEL, t, t.frame.lerp_to_gamma(crate::style::veil(255), 0.07));
         let ring = match palette {
             Some(c) => ring.lerp_to_gamma(c, 0.1 + 0.3 * ((dot.x - row.left()) / row.width().max(1.0))),
             None => ring,
@@ -2246,7 +2223,9 @@ impl RustCord {
             super::paint_icon(ui.painter(), Rect::from_center_size(main.center(), vec2(20.0, 20.0)), glyph, c);
             // The chevrons stay Discord's grey (red while muted).
             let cc = if on { MUTED_RED } else if nr.hovered() || open { t.header_primary } else { t.interactive_normal };
-            ui.painter().text(nub.center(), Align2::CENTER_CENTER, chevron(open), icon_font(12.0), cc);
+            // (Only while the pointer is on your panel: three icons are enough.)
+            let near = motion::hover(ui.ctx(), ("panel_chevrons", which), open || ui.rect_contains_pointer(row));
+            ui.painter().text(nub.center(), Align2::CENTER_CENTER, chevron(open), icon_font(12.0), cc.gamma_multiply(near));
             if mr.on_hover_text(tip).clicked() {
                 if which == 0 {
                     toggle_mute = true;

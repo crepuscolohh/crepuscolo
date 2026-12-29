@@ -845,7 +845,7 @@ impl RustCord {
                 for (parent, id, name, count) in &threads {
                     if *parent != last {
                         ui.add_space(8.0);
-                        ui.label(bold(format!("# {parent}").to_uppercase()).size(12.0).color(t.text_muted));
+                        ui.label(bold(format!("# {parent}")).size(12.0).color(t.text_muted));
                         ui.add_space(4.0);
                         last = parent.clone();
                     }
@@ -924,11 +924,11 @@ pub(super) fn mute_until_label(end: &str) -> Option<String> {
     Some(format!("Muted until {when}"))
 }
 
-/// A channel as the override list names it: "#name" or "CATEGORY".
+/// A channel as the override list names it: "#name", or a category's name.
 fn override_label(c: &discord::model::Channel) -> String {
     let name = Store::channel_label(c);
     if c.kind == channel_kind::GUILD_CATEGORY {
-        name.to_uppercase()
+        name
     } else {
         format!("# {name}")
     }

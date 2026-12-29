@@ -192,12 +192,31 @@ fn subheading(ui: &mut Ui, t: &Theme, text: &str) {
     ui.add_space(8.0);
 }
 
-/// The hairline between two sections.
-fn divider(ui: &mut Ui, t: &Theme) {
-    ui.add_space(32.0);
-    let y = ui.cursor().top();
-    ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0_f32, t.border_subtle));
-    ui.add_space(32.0);
+/// The room between two sections.
+fn divider(ui: &mut Ui, _t: &Theme) {
+    ui.add_space(52.0);
+}
+
+/// A one-line text box as tall as the buttons beside it.
+fn text_box(ui: &mut Ui, t: &Theme, text: &mut String, hint: &str, width: f32) -> egui::Response {
+    ui.add(
+        TextEdit::singleline(text)
+            .hint_text(RichText::new(hint).color(t.text_muted))
+            .font(egui::FontId::proportional(15.0))
+            .margin(egui::Margin::symmetric(12.0, 9.0))
+            .desired_width(width - 24.0),
+    )
+}
+
+/// One of a row of filters: quiet until chosen, like the page list.
+fn filter_pill(ui: &mut Ui, t: &Theme, label: &str, on: bool) -> bool {
+    let g = ui.painter().layout_no_wrap(label.to_string(), crate::style::medium(14.0), Color32::PLACEHOLDER);
+    let (rect, resp) = ui.allocate_exact_size(vec2(g.size().x + 20.0, 30.0), Sense::click());
+    let fill = if on { t.bg_selected } else { crate::ui::motion::tint(&resp, Color32::TRANSPARENT, t.bg_hover) };
+    let fg = if on { t.header_primary } else { crate::ui::motion::tint(&resp, t.interactive_normal, t.interactive_hover) };
+    ui.painter().rect_filled(rect, crate::style::ROW_ROUND, fill);
+    ui.painter().galley(rect.center() - g.size() / 2.0, g, fg);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
 fn jump_id() -> egui::Id {
@@ -468,7 +487,7 @@ pub(super) enum ButtonKind {
     Primary,
     /// The translucent grey fill with a faint edge.
     Secondary,
-    /// Solid red, white label ("critical-primary": Delete Account).
+    /// A quiet red with a red label, unlike the main button (Delete Account).
     Critical,
     /// The grey fill with a red label ("critical-secondary": Disable Account).
     CriticalSecondary,
@@ -479,7 +498,6 @@ pub(super) enum ButtonKind {
 fn brand_fills() -> [Color32; 3] {
     [crate::style::brand(), crate::style::brand_hover(), crate::style::brand_pressed()]
 }
-const CRITICAL_FILLS: [Color32; 3] = [Color32::from_rgb(210, 45, 57), Color32::from_rgb(169, 35, 46), Color32::from_rgb(151, 29, 40)];
 
 /// Height of Discord's settings buttons, and their side padding.
 const BUTTON_H: f32 = 36.0;
@@ -505,9 +523,12 @@ fn paint_button(ui: &Ui, t: &Theme, resp: &egui::Response, label: &str, kind: Bu
     let grey = [overlay(0.12), c.hover, c.active][state];
     let (fill, edge, text) = match kind {
         ButtonKind::Primary => (brand_fills()[state], Stroke::NONE, Color32::WHITE),
-        ButtonKind::Critical => (CRITICAL_FILLS[state], Stroke::new(1.0_f32, crate::style::rgba(255, 255, 255, 20)), Color32::WHITE),
-        ButtonKind::Secondary => (grey, Stroke::new(1.0_f32, c.border), t.header_primary),
-        ButtonKind::CriticalSecondary => (grey, Stroke::new(1.0_f32, c.border), c.critical_text),
+        ButtonKind::Critical => {
+            let (fill, text) = crate::style::danger_button(t, state > 0);
+            (fill, Stroke::NONE, text)
+        },
+        ButtonKind::Secondary => (grey, Stroke::NONE, t.header_primary),
+        ButtonKind::CriticalSecondary => (grey, Stroke::NONE, c.critical_text),
     };
     let p = ui.painter();
     p.rect(resp.rect, 8.0, fill, edge);
@@ -819,10 +840,13 @@ impl RustCord {
             // Cover the window so the wheel and hover reach this layer (the
             // columns are child UIs, which don't grow it).
             ui.expand_to_include_rect(modal);
-            ui.painter().rect_filled(modal, 12.0, t.bg_primary);
+            // Like the main window: a frame that holds the list, and one page.
+            let round = crate::style::PAGE_ROUND;
+            ui.painter().rect_filled(modal, round, t.frame);
             let side = Rect::from_min_size(modal.min, vec2(254.0, modal.height()));
-            ui.painter().rect_filled(side, egui::Rounding { nw: 12.0, sw: 12.0, ne: 0.0, se: 0.0 }, t.bg_secondary);
-            ui.painter().rect_stroke(modal, 12.0, Stroke::new(1.0_f32, t.border_subtle));
+            let sheet = Rect::from_min_max(pos2(side.right(), modal.top() + super::PAGE_GAP), modal.max - vec2(super::PAGE_GAP, super::PAGE_GAP));
+            ui.painter().rect_filled(sheet, round - 2.0, t.bg_primary);
+            ui.painter().rect_stroke(modal, round, Stroke::new(1.0_f32, t.border_subtle));
 
             // Your card: avatar, name, "Edit Profiles".
             let card = Rect::from_min_size(side.min + vec2(13.0, 12.0), vec2(228.0, 56.0));
@@ -844,9 +868,8 @@ impl RustCord {
             }
 
             // Search: narrows the sidebar to the pages and sections that match.
-            let search_rect = Rect::from_min_size(pos2(side.left() + 17.0, card.bottom() + 8.0), vec2(220.0, 40.0));
-            ui.painter().rect_filled(search_rect, 8.0, Color32::from_black_alpha(31));
-            ui.painter().rect_stroke(search_rect, 8.0, Stroke::new(1.0_f32, overlay(0.2)));
+            let search_rect = Rect::from_min_size(pos2(side.left() + 17.0, card.bottom() + 8.0), vec2(220.0, 36.0));
+            ui.painter().rect_filled(search_rect, 10.0, overlay(0.1));
             ui.painter().text(pos2(search_rect.left() + 18.0, search_rect.center().y), Align2::CENTER_CENTER, icon::SEARCH, icon_font(15.0), t.interactive_normal);
             let mut query: String = ui.data(|d| d.get_temp(search_id)).unwrap_or_default();
             let mut qui = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(search_rect.left() + 34.0, search_rect.top()), search_rect.max - vec2(8.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
@@ -879,10 +902,7 @@ impl RustCord {
                         continue;
                     }
                     if !first {
-                        ui.add_space(12.0);
-                        let y = ui.cursor().top();
-                        ui.painter().hline((ui.cursor().left() + 4.0)..=(ui.cursor().left() + 224.0), y, Stroke::new(1.0_f32, t.border_subtle));
-                        ui.add_space(12.0);
+                        ui.add_space(20.0);
                     }
                     first = false;
                     ui.horizontal(|ui| {
@@ -950,11 +970,8 @@ impl RustCord {
                         motion::squeeze(ui, mark, subs_top, open);
                     }
                 }
-                list.paint(ui, "settings_pages", 8.0, overlay(0.16));
-                ui.add_space(12.0);
-                let y = ui.cursor().top();
-                ui.painter().hline((ui.cursor().left() + 4.0)..=(ui.cursor().left() + 224.0), y, Stroke::new(1.0_f32, t.border_subtle));
-                ui.add_space(12.0);
+                list.paint(ui, "settings_pages", 8.0, t.bg_selected);
+                ui.add_space(20.0);
                 let (row, resp) = ui.allocate_exact_size(vec2(228.0, 36.0), Sense::click());
                 let row = Rect::from_min_size(row.min + vec2(4.0, 0.0), vec2(220.0, 36.0));
                 ui.painter().rect_filled(row, 8.0, motion::tint(&resp, Color32::TRANSPARENT, t.danger.gamma_multiply(0.15)));
@@ -975,15 +992,15 @@ impl RustCord {
 
             // Header: where you are, and the close button.
             let title = NAV.iter().flat_map(|(_, pages)| pages.iter()).find(|p| p.tab == self.settings_tab).map_or("Profiles", |p| p.label);
-            ui.painter().text(pos2(side.right() + 16.0, modal.top() + 25.0), Align2::LEFT_CENTER, title, crate::style::medium(16.0), t.header_primary);
-            let x = Rect::from_center_size(pos2(modal.right() - 25.0, modal.top() + 25.0), vec2(32.0, 32.0));
+            ui.painter().text(pos2(side.right() + 24.0, sheet.top() + 28.0), Align2::LEFT_CENTER, title, crate::style::medium(16.0), t.header_primary);
+            let x = Rect::from_center_size(pos2(sheet.right() - 28.0, sheet.top() + 28.0), vec2(32.0, 32.0));
             let xr = ui.interact(x, egui::Id::new("settings_close"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("Close (Esc)");
             ui.painter().rect_filled(x, 8.0, crate::ui::motion::tint(&xr, Color32::TRANSPARENT, overlay(0.08)));
             ui.painter().text(x.center(), Align2::CENTER_CENTER, icon::CLOSE, icon_font(14.0), crate::ui::motion::tint(&xr, t.interactive_normal, t.header_primary));
             close |= xr.clicked();
 
             // The page: a 696 px column, centred, 64 px down.
-            let content = Rect::from_min_max(pos2(side.right(), modal.top() + 50.0), pos2(modal.right() - 4.0, modal.bottom() - 1.0));
+            let content = Rect::from_min_max(pos2(side.right(), sheet.top() + 56.0), pos2(sheet.right() - 4.0, sheet.bottom() - 4.0));
             ui.data_mut(|d| d.insert_temp(tops_id(), Vec::<f32>::new()));
             let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(content).layout(Layout::top_down(Align::Min)));
             let mark = motion::Mark::new(&cui);
@@ -996,7 +1013,7 @@ impl RustCord {
                     ui.vertical(|ui| {
                         ui.set_width(col);
                         ui.spacing_mut().item_spacing.y = 4.0;
-                        ui.add_space(if content.height() < 520.0 { 24.0 } else { 64.0 });
+                        ui.add_space(24.0);
                         match self.settings_tab {
                             SettingsTab::Account => self.account_tab(ui, &t),
                             SettingsTab::Profiles => self.profiles_tab(ui, &t),
@@ -1070,7 +1087,8 @@ impl RustCord {
             Some(Ok(_)) => true,
             Some(Err(e)) => {
                 ui.label(RichText::new(format!("Couldn't load your settings: {e}")).color(t.danger));
-                if ui.button("Try again").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                ui.add_space(4.0);
+                if ui.add(Button::new("Try again").min_size(vec2(92.0, 32.0))).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     self.api("us:settings", reqwest::Method::GET, "/users/@me/settings", None);
                 }
                 false
@@ -1989,7 +2007,8 @@ impl RustCord {
             Some(Ok(_)) => Some(Vec::new()),
             Some(Err(e)) => {
                 ui.label(RichText::new(format!("Couldn't load this: {e}")).color(t.danger));
-                if ui.button("Try again").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                ui.add_space(4.0);
+                if ui.add(Button::new("Try again").min_size(vec2(92.0, 32.0))).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     self.api(tag, reqwest::Method::GET, path.to_string(), None);
                 }
                 None
@@ -2005,7 +2024,7 @@ impl RustCord {
         section(ui, t, 0, "Server Boosts");
         note(ui, t, "Boosting a server unlocks perks for everyone in that server.");
         if let Some(slots) = self.billing_list(ui, t, "us:boost-slots", "/users/@me/guilds/premium/subscription-slots") {
-            subheading(ui, t, &format!("Your Boosts — {}", slots.len()));
+            subheading(ui, t, &format!("Your Boosts  {}", slots.len()));
             if slots.is_empty() {
                 note(ui, t, "You have no Boosts.");
             }
@@ -3023,35 +3042,30 @@ impl RustCord {
         });
         ui.label(
             RichText::new(
-                "Crepuscolo's built-in native mod engine with 60 plugins (ports of Vencord, BetterDiscord and Crepuscolo originals).",
+                "Built in: ports of Vencord and BetterDiscord plugins, and Crepuscolo's own.",
             )
             .color(t.text_muted),
         );
         ui.add_space(10.0);
 
-        // Search + Clear + Enabled-only filter
-        ui.horizontal(|ui| {
-            let w = (ui.available_width() - 160.0).max(160.0);
-            ui.add(
-                TextEdit::singleline(&mut self.crepuscolo.plugin_search)
-                    .hint_text("Search plugins (e.g. fake, hidden, timestamp, silent...)")
-                    .desired_width(w),
-            );
-            if !self.crepuscolo.plugin_search.is_empty() && ui.button("Clear").clicked() {
-                self.crepuscolo.plugin_search.clear();
-            }
-            ui.toggle_value(&mut self.crepuscolo.plugin_only_enabled, "Enabled");
-        });
-        ui.add_space(6.0);
+        let w = ui.available_width();
+        text_box(ui, t, &mut self.crepuscolo.plugin_search, "Search plugins", w);
+        ui.add_space(4.0);
 
         // Category filter pills
         ui.horizontal_wrapped(|ui| {
-            if ui.selectable_label(self.crepuscolo.plugin_category.is_none(), "All").clicked() {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let (cat, on) = (self.crepuscolo.plugin_category, self.crepuscolo.plugin_only_enabled);
+            if filter_pill(ui, t, "All", cat.is_none() && !on) {
                 self.crepuscolo.plugin_category = None;
+                self.crepuscolo.plugin_only_enabled = false;
+            }
+            if filter_pill(ui, t, "Enabled", on) {
+                self.crepuscolo.plugin_only_enabled = !on;
             }
             for &cat in rencord::PluginCategory::ALL {
                 let sel = self.crepuscolo.plugin_category == Some(cat);
-                if ui.selectable_label(sel, cat.label()).clicked() {
+                if filter_pill(ui, t, cat.label(), sel) {
                     self.crepuscolo.plugin_category = if sel { None } else { Some(cat) };
                 }
             }
@@ -3088,12 +3102,7 @@ impl RustCord {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.label(bold(e.meta.name).size(16.0).color(t.header_primary));
-                    Self::paint_origin_badge(ui, e.meta.origin(), t);
-                    ui.label(
-                        RichText::new(format!(" {} ", e.meta.category().label()))
-                            .size(10.5)
-                            .color(t.text_muted),
-                    );
+                    ui.label(RichText::new(format!("{}, from {}", e.meta.category().label(), e.meta.origin().label())).size(12.0).color(t.text_muted));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let mut on = e.enabled;
                         if toggle_switch(ui, &mut on, t).changed() {
@@ -3127,6 +3136,7 @@ impl RustCord {
 
     fn themes_tab(&mut self, ui: &mut Ui, t: &Theme) {
         heading(ui, t, "Themes");
+        ui.spacing_mut().button_padding = vec2(14.0, 8.0);
         ui.label(
             RichText::new(
                 "Load a Vencord / BetterDiscord theme from a URL or a local .css file. Crepuscolo applies the theme's \
@@ -3138,8 +3148,8 @@ impl RustCord {
 
         let (mut load, mut reset) = (false, false);
         ui.horizontal(|ui| {
-            let w = (ui.available_width() - 140.0).max(120.0);
-            let r = ui.add(TextEdit::singleline(&mut self.theme_input).hint_text("https://…/theme.css   or   C:\\path\\to\\theme.css").desired_width(w));
+            let w = (ui.available_width() - 172.0).max(120.0);
+            let r = text_box(ui, t, &mut self.theme_input, "Address of a theme, or the path of a .css file", w);
             load |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             load |= ui.add(Button::new(RichText::new("Load").color(Color32::WHITE)).fill(t.accent)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
             reset = ui.button("Reset").on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
@@ -3187,6 +3197,7 @@ impl RustCord {
         subheading(ui, t, "QuickCSS");
         ui.label(RichText::new("Variables set here override the theme, e.g.  :root { --brand-experiment: #e8590c; }").color(t.text_muted));
         ui.add(TextEdit::multiline(&mut self.quick_css_input).code_editor().desired_rows(8).desired_width(f32::INFINITY));
+        ui.add_space(4.0);
         if ui.button("Apply QuickCSS").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             self.save_quick_css();
         }
@@ -3587,7 +3598,7 @@ fn field_label(ui: &mut Ui, t: &Theme, text: &str) {
 
 /// Discord's volume slider: a thin track filled in blurple up to a white
 /// knob, the percentage above the knob while you drag. Snaps to 100%.
-fn volume_slider(ui: &mut Ui, value: &mut f32, max: f32, width: f32) -> egui::Response {
+pub(super) fn volume_slider(ui: &mut Ui, value: &mut f32, max: f32, width: f32) -> egui::Response {
     let (rect, mut resp) = ui.allocate_exact_size(vec2(width, 28.0), Sense::click_and_drag());
     let track = Rect::from_min_max(pos2(rect.left() + 5.0, rect.center().y - 4.0), pos2(rect.right() - 5.0, rect.center().y + 4.0));
     if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {

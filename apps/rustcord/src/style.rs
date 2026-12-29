@@ -9,6 +9,8 @@ pub struct Theme {
     pub bg_secondary: Color32,
     pub bg_secondary_alt: Color32,
     pub bg_tertiary: Color32,
+    /// The window around the page: title bar, servers, channels, your panel.
+    pub frame: Color32,
     pub bg_floating: Color32,
     pub bg_hover: Color32,
     pub bg_selected: Color32,
@@ -48,6 +50,8 @@ pub struct Theme {
     pub syntax: Syntax,
     /// Button colours that differ by theme (Discord's --control-*).
     pub controls: Controls,
+    /// What hover, borders and quiet buttons are made of (see [`veil`]).
+    pub veil: [u8; 3],
 }
 
 /// The theme's share of Discord's button tokens (--control-secondary-* and
@@ -313,9 +317,15 @@ pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color32 {
     Color32::from_rgba_premultiplied(m(r), m(g), m(b), a)
 }
 
-/// Discord's translucent "mod" overlay: hsl(240 4% 60.784%) at `a`.
-fn modc(a: f32) -> Color32 {
-    rgba(151, 151, 159, (a * 255.0).round() as u8)
+/// The colour of the see-through layers (hover, borders, quiet buttons) of the
+/// preset `name`: Discord's grey, hsl(240 4% 60.784%), but on Crepuscolo's red
+/// one that belongs to it.
+fn veil_of(name: &str) -> [u8; 3] {
+    if name == "crepuscolo" {
+        [222, 158, 164]
+    } else {
+        [151, 151, 159]
+    }
 }
 
 /// Discord's dark themes. Values are Discord's own design tokens (taken from
@@ -347,10 +357,10 @@ struct Tokens {
 fn tokens(name: &str) -> Tokens {
     match name {
         "crepuscolo" => Tokens {
-            lowest: 0x0e0809, lower: 0x150c0d, low: 0x1b1012, surface_high: 0x221416, surface_higher: 0x29181b,
-            chat_input: 0x201315, text_default: 0xf4ecec, text_muted: 0xa38d8f, text_strong: 0xfff7f7,
-            channels: 0x998083, interactive: 0xc4adb0, link: 0xe86c6c, mod_normal: 0.16, mod_strong: 0.22, notice_bg: 0x2b0a0a, notice_text: 0xffb3b3,
-            control_border: 0.08, critical_text: 0xff7b7b,
+            lowest: 0x100b0c, lower: 0x171012, low: 0x1d1517, surface_high: 0x231a1c, surface_higher: 0x291e21,
+            chat_input: 0x241a1d, text_default: 0xefe6e7, text_muted: 0xa99a9c, text_strong: 0xfffafa,
+            channels: 0xb9a3a7, interactive: 0xc9babc, link: 0xff8d85, mod_normal: 0.12, mod_strong: 0.18, notice_bg: 0x14301f, notice_text: 0x9fe0b4,
+            control_border: 0.06, critical_text: 0xff8a80,
         },
         // Discord's .theme-light (used by the light Nitro presets).
         "light" => Tokens {
@@ -389,16 +399,22 @@ impl Default for Theme {
 impl Theme {
     pub fn preset(name: &str) -> Self {
         let k = tokens(name);
+        let [r, g, b] = veil_of(name);
+        let modc = |a: f32| rgba(r, g, b, (a * 255.0).round() as u8);
+        let own = name == "crepuscolo";
         Self {
             bg_primary: hex(k.lower),
-            bg_secondary: hex(k.lowest),
-            bg_secondary_alt: hex(k.low),
+            // Cards on the page: Discord sinks them, Crepuscolo raises them a little.
+            bg_secondary: hex(if own { k.surface_high } else { k.lowest }),
+            bg_secondary_alt: hex(if own { k.surface_higher } else { k.low }),
             bg_tertiary: hex(k.lowest),
+            frame: if own { hex(0x2b0e13) } else { hex(k.lowest) },
             bg_floating: hex(k.surface_higher),
-            bg_hover: modc(0.12),
-            bg_selected: modc(k.mod_normal),
-            bg_message_hover: modc(0.06),
-            bg_mentioned: rgba(240, 177, 50, 26),
+            bg_hover: modc(if own { 0.09 } else { 0.12 }),
+            // Where you are: Crepuscolo's one use of red in a list.
+            bg_selected: if own { rgba(204, 47, 61, 92) } else { modc(k.mod_normal) },
+            bg_message_hover: modc(if own { 0.035 } else { 0.06 }),
+            bg_mentioned: if own { rgba(214, 51, 65, 30) } else { rgba(240, 177, 50, 26) },
             input_bg: hex(k.chat_input),
             text_normal: hex(k.text_default),
             text_muted: hex(k.text_muted),
@@ -409,10 +425,10 @@ impl Theme {
             interactive_active: hex(k.text_strong),
             interactive_muted: modc(k.mod_strong + 0.15),
             text_link: hex(k.link),
-            accent: if name == "crepuscolo" { hex(0xbd2a35) } else { hex(0x5865f2) },
+            accent: if own { hex(0xcc2f3d) } else { hex(0x5865f2) },
             danger: hex(0xf23f43),
             channel_default: hex(k.channels),
-            border_subtle: modc(0.12),
+            border_subtle: modc(if own { 0.09 } else { 0.12 }),
             surface_high: hex(k.surface_high),
             notice_positive: (hex(k.notice_bg), hex(k.notice_text)),
             gradient: None,
@@ -420,6 +436,7 @@ impl Theme {
             overlays: Overlays::default(),
             light: name == "light",
             syntax: Syntax::for_theme(name),
+            veil: [r, g, b],
             controls: Controls { hover: modc(k.mod_normal), active: modc(k.mod_strong), border: modc(k.control_border), critical_text: hex(k.critical_text) },
         }
     }
@@ -432,6 +449,12 @@ impl Theme {
             Some(_) => thumb.lerp_to_gamma(self.bg_tertiary, 0.4),
             None => thumb,
         }
+    }
+
+    /// The bar at the left of a message that mentions you: its tint, solid.
+    pub fn mention_bar(&self) -> Color32 {
+        let [r, g, b, _] = self.bg_mentioned.to_srgba_unmultiplied();
+        Color32::from_rgb(r, g, b)
     }
 
     /// A whole page's / panel's background: the colour, or nothing under a
@@ -453,6 +476,7 @@ impl Theme {
         self.bg_secondary = surf(self.bg_secondary);
         self.bg_secondary_alt = surf(self.bg_secondary_alt);
         self.bg_tertiary = surf(self.bg_tertiary);
+        self.frame = surf(self.frame);
         self.bg_floating = surf(self.bg_floating);
         self.input_bg = surf(self.input_bg);
         self.surface_high = surf(self.surface_high);
@@ -491,6 +515,7 @@ impl Theme {
             &mut self.bg_secondary,
             &mut self.bg_secondary_alt,
             &mut self.bg_tertiary,
+            &mut self.frame,
             &mut self.bg_floating,
             &mut self.bg_hover,
             &mut self.bg_selected,
@@ -598,6 +623,10 @@ impl Theme {
             ($($f:ident),*) => { $( if let Some(c) = get(stringify!($f)) { t.$f = c; } )* };
         }
         set!(opaque: bg_primary, bg_secondary, bg_secondary_alt, bg_tertiary, bg_floating, input_bg);
+        // (A theme made for Discord knows no frame: its darkest surface is it.)
+        if let Some(c) = opaque("bg_tertiary").or_else(|| opaque("bg_secondary")) {
+            t.frame = c;
+        }
         set!(
             bg_hover, bg_selected, bg_message_hover, bg_mentioned, text_normal, text_muted,
             header_primary, header_secondary, interactive_normal, interactive_hover,
@@ -609,16 +638,22 @@ impl Theme {
     pub fn apply(&self, ctx: &egui::Context) {
         let a = self.accent;
         BRAND.store(u32::from_be_bytes([0, a.r(), a.g(), a.b()]), std::sync::atomic::Ordering::Relaxed);
+        let [r, g, b] = self.veil;
+        VEIL.store(u32::from_be_bytes([0, r, g, b]), std::sync::atomic::Ordering::Relaxed);
         let mut v = if self.light { Visuals::light() } else { Visuals::dark() };
         v.override_text_color = Some(self.text_normal);
         v.panel_fill = self.bg_primary;
         // Popups (tooltips, drop-downs) as Discord draws its tooltips (read
         // 2026-11-22): surface-high, a 1 px border-subtle, 8 px corners,
         // 8 x 12 px padding and a 0 12 24 rgba(0,0,0,.24) shadow.
+        // Plain egui controls (buttons, fields, drop-downs) in the same shapes.
+        for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+            w.rounding = Rounding::same(ROW_ROUND);
+        }
         v.window_fill = self.surface_high;
         v.window_stroke = Stroke::new(1.0_f32, self.border_subtle);
-        v.window_rounding = Rounding::same(8.0);
-        v.menu_rounding = Rounding::same(8.0);
+        v.window_rounding = Rounding::same(MENU_ROUND);
+        v.menu_rounding = Rounding::same(MENU_ROUND);
         v.popup_shadow = egui::epaint::Shadow { offset: egui::vec2(0.0, 12.0), blur: 24.0, spread: 0.0, color: Color32::from_black_alpha(61) };
         v.extreme_bg_color = self.bg_tertiary;
         v.faint_bg_color = self.bg_secondary_alt;
@@ -636,8 +671,8 @@ impl Theme {
         v.widgets.inactive.weak_bg_fill = self.input_bg;
         v.widgets.inactive.fg_stroke = Stroke::new(1.0_f32,self.interactive_normal);
 
-        v.widgets.hovered.bg_fill = self.bg_selected;
-        v.widgets.hovered.weak_bg_fill = self.bg_selected;
+        v.widgets.hovered.bg_fill = self.bg_hover;
+        v.widgets.hovered.weak_bg_fill = self.bg_hover;
         v.widgets.hovered.fg_stroke = Stroke::new(1.5_f32,self.interactive_hover);
         v.widgets.hovered.bg_stroke = Stroke::NONE;
 
@@ -650,7 +685,11 @@ impl Theme {
         // shows a blurred preview or nothing, never a circle.
         v.image_loading_spinners = false;
         ctx.set_visuals(v);
-        ctx.style_mut(|s| s.spacing.menu_margin = egui::Margin::symmetric(12.0, 8.0));
+        ctx.style_mut(|s| {
+            s.spacing.menu_margin = egui::Margin::symmetric(12.0, 8.0);
+            // Scroll bars: thin, and faint until the pointer is on them.
+            s.spacing.scroll = egui::style::ScrollStyle { bar_width: 8.0, floating_width: 4.0, active_handle_opacity: 0.22, interact_handle_opacity: 0.5, ..egui::style::ScrollStyle::floating() };
+        });
     }
 }
 
@@ -1250,8 +1289,21 @@ pub mod icon {
 
 /// The theme's accent (Discord's blurple, the red of Crepuscolo's own theme),
 /// for what draws without the theme at hand: buttons, switches, ticks, rings.
-static BRAND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0xbd2a35);
+static BRAND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0xcc2f3d);
 
+/// The red of counts and "new" marks (see [`badge_for`]).
+pub fn badge() -> Color32 {
+    badge_for(brand())
+}
+
+/// Counts and "new" marks are red in every theme: the accent itself when it
+/// is a red, else Discord's.
+fn badge_for(accent: Color32) -> Color32 {
+    let (r, g, b) = (accent.r() as i32, accent.g() as i32, accent.b() as i32);
+    if r > 150 && r > g + 80 && r > b + 80 { accent } else { Color32::from_rgb(210, 45, 57) }
+}
+
+/// The theme's accent (see [`Theme::accent`]).
 pub fn brand() -> Color32 {
     hex(BRAND.load(std::sync::atomic::Ordering::Relaxed))
 }
@@ -1276,11 +1328,26 @@ pub fn brand_text() -> Color32 {
     brand().lerp_to_gamma(Color32::WHITE, 0.42)
 }
 
-/// Discord's translucent "mod" overlay, rgba(151,151,159,`a`), blended the
-/// way a browser does (see [`rgba`]).
-pub fn overlay(a: f32) -> Color32 {
-    modc(a.clamp(0.0, 1.0))
+/// What the see-through layers are made of, set with the theme like [`BRAND`].
+static VEIL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0xde9ea4);
+
+/// A see-through layer over whatever is there (hover, borders, quiet
+/// buttons): Discord's "mod" overlay in the theme's own tone, `a` of 255.
+pub fn veil(a: u8) -> Color32 {
+    let c = hex(VEIL.load(std::sync::atomic::Ordering::Relaxed));
+    rgba(c.r(), c.g(), c.b(), a)
 }
+
+/// [`veil`], `a` from 0 to 1.
+pub fn overlay(a: f32) -> Color32 {
+    veil((a.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// Corners, the same everywhere: a row or a small button, a button or a
+/// field, a menu or a card, the page and the dialogs.
+pub const ROW_ROUND: f32 = 8.0;
+pub const MENU_ROUND: f32 = 12.0;
+pub const PAGE_ROUND: f32 = 14.0;
 
 /// `RichText` in the bold family.
 pub fn bold(text: impl Into<String>) -> egui::RichText {
@@ -1301,6 +1368,33 @@ pub fn color_for(name: &str) -> Color32 {
     COLORS[(h % 6) as usize]
 }
 
+/// "ROLE NAME" as "Role name": labels are written like any other text.
+/// Short words that are always capitals stay so; anything that already has
+/// small letters is left alone.
+pub fn sentence_case(text: &str) -> String {
+    if text.chars().any(char::is_lowercase) {
+        return text.to_string();
+    }
+    let words = text.split(' ').enumerate().map(|(i, word)| {
+        if matches!(word, "ID" | "IDS" | "AFK" | "URL" | "DM" | "DMS" | "NSFW" | "GIF" | "2FA") {
+            return word.replace("IDS", "IDs").replace("DMS", "DMs");
+        }
+        let low = word.to_lowercase();
+        let mut chars = low.chars();
+        match chars.next().filter(|_| i == 0) {
+            Some(first) => first.to_uppercase().chain(chars).collect(),
+            None => low,
+        }
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// A button that deletes or removes something: a quiet red with red words, so
+/// it never looks like the main button of the page. (fill, label)
+pub fn danger_button(t: &Theme, hot: bool) -> (Color32, Color32) {
+    (t.danger.gamma_multiply(if hot { 0.3 } else { 0.18 }), t.controls.critical_text)
+}
+
 #[cfg(test)]
 mod tests {
     use eframe::egui::epaint::text::{FontData, FontDefinitions, LayoutJob, LayoutSection, TextFormat};
@@ -1308,6 +1402,25 @@ mod tests {
     use eframe::egui::{FontFamily, FontId};
 
     /// One accent everywhere, that reads: white on it, and it on the page.
+    #[test]
+    fn counts_are_red_in_every_theme() {
+        for name in ["crepuscolo", "dark", "ash", "onyx", "light"] {
+            let accent = super::Theme::preset(name).accent;
+            let c = super::badge_for(accent);
+            assert!(c.r() > 150 && c.g() < 100 && c.b() < 100, "{name}: {c:?}");
+        }
+        let own = super::Theme::preset("crepuscolo").accent;
+        assert_eq!(super::badge_for(own), own);
+    }
+
+    #[test]
+    fn labels_are_written_like_text() {
+        assert_eq!(super::sentence_case("RULES OR GUIDELINES CHANNEL"), "Rules or guidelines channel");
+        assert_eq!(super::sentence_case("COPY USER ID"), "Copy user ID");
+        assert_eq!(super::sentence_case("Rust Lounge"), "Rust Lounge");
+        assert_eq!(super::sentence_case(""), "");
+    }
+
     #[test]
     fn the_accent_is_the_themes_and_reads() {
         use eframe::egui::Color32;

@@ -726,10 +726,9 @@ impl RustCord {
         // client theme; 4 px corners.
         let frame = Frame::none()
             .fill(if t.gradient.is_some() { t.bg_hover } else { t.surface_high })
-            .stroke(Stroke::new(1.0_f32, t.border_subtle))
-            .rounding(4.0)
+            .rounding(8.0)
             // Discord: 2 px of grid padding (+1 border) above the first part's 8 px margin.
-            .inner_margin(Margin { left: 16.0, right: 17.0, top: 3.0, bottom: 17.0 })
+            .inner_margin(Margin { left: 17.0, right: 18.0, top: 4.0, bottom: 18.0 })
             .show(ui, |ui| {
                 ui.set_max_width(width - 33.0);
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -1202,7 +1201,6 @@ impl RustCord {
                 let w = ui.available_width().min(600.0);
                 let frame = Frame::none()
                     .fill(t.surface_high)
-                    .stroke(Stroke::new(1.0_f32, t.border_subtle))
                     .rounding(8.0)
                     .inner_margin(Margin { left: if c.accent_color.is_some() { 20.0 } else { 16.0 }, right: 16.0, top: 16.0, bottom: 16.0 })
                     .show(ui, |ui| {
@@ -1346,9 +1344,9 @@ fn component_button(ui: &mut Ui, m: &Message, c: &Component, waiting: Option<boo
     };
     let alpha = if off { 0.5 } else { 1.0 };
     ui.painter().rect(rect, 8.0, if hovered { hover_fill } else { fill }.gamma_multiply(alpha), Stroke::new(1.0_f32, stroke.gamma_multiply(alpha)));
-    let fg = if matches!(style, 1 | 3 | 4) { Color32::WHITE } else { Color32::from_rgb(251, 251, 251) }.gamma_multiply(alpha);
+    let fg = if matches!(style, 1 | 3 | 4) { Color32::WHITE } else { ui.visuals().selection.stroke.color }.gamma_multiply(alpha);
     if waiting == Some(true) && !link {
-        super::interactions::loading_dots(ui, rect.center(), Color32::WHITE);
+        super::interactions::loading_dots(ui, rect.center(), fg);
         resp.on_hover_cursor(CursorIcon::NotAllowed);
         return None;
     }

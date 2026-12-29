@@ -257,6 +257,9 @@ pub(super) fn button(ui: &mut Ui, label: &str, fill: Color32, fg: Color32, size:
 /// Buttons and combo boxes styled as Discord's form inputs.
 pub(super) fn input_look(ui: &mut Ui, t: &Theme) {
     ui.style_mut().spacing.button_padding = vec2(12.0, 9.0);
+    // A drop-down starts its row this tall: any less and it sits too low
+    // next to the text beside it.
+    ui.spacing_mut().interact_size.y = ui.text_style_height(&egui::TextStyle::Button) + 18.0;
     let w = &mut ui.visuals_mut().widgets;
     for s in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
         s.weak_bg_fill = t.input_bg;
@@ -306,14 +309,13 @@ pub(super) fn field_label(ui: &mut Ui, t: &Theme, text: &str, required: bool) {
     ui.add_space(6.0);
 }
 
-/// The 48px page header: icon, title, bottom border.
+/// The 48px page header: icon, title.
 pub(super) fn page_header(ui: &mut Ui, t: &Theme, id: &str, title: &str, glyph: Option<&str>, right: impl FnOnce(&mut Ui)) {
     TopBottomPanel::top(egui::Id::new(id))
         .exact_height(super::HEADER)
+        .show_separator_line(false)
         .frame(Frame::none().fill(t.page(t.bg_primary)).inner_margin(Margin::symmetric(16.0, 0.0)))
         .show_inside(ui, |ui| {
-            let full = ui.max_rect().expand2(vec2(16.0, 0.0));
-            ui.painter().hline(full.x_range(), full.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
@@ -683,11 +685,7 @@ impl RustCord {
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 open = Some(Some(GuildPage::Boosts));
             }
-            ui.add_space(12.0);
-            let y = ui.cursor().top() + 0.5;
-            let x = ui.max_rect().x_range();
-            ui.painter().hline((x.min + 16.0)..=(x.max - 16.0), y, Stroke::new(1.0_f32, t.border_subtle));
-            ui.add_space(13.0);
+            ui.add_space(14.0);
         }
         let events_label = match self.store.on.events(gid).len() {
             0 => "Events".to_string(),
@@ -713,12 +711,7 @@ impl RustCord {
         if header_row(ui, t, Some(icon::BOOST), "Server Boosts", shown == Some(GuildPage::Boosts)).clicked() {
             open = Some(Some(GuildPage::Boosts));
         }
-        // Discord: the divider 11 px under the last row, the category right after.
-        ui.add_space(11.0);
-        let y = ui.cursor().top() + 0.5;
-        let x = ui.max_rect().x_range();
-        ui.painter().hline((x.min + 16.0)..=(x.max - 16.0), y, Stroke::new(1.0_f32, t.border_subtle));
-        ui.add_space(1.0);
+        ui.add_space(10.0);
         match open {
             Some(Some(p)) => self.open_guild_page(gid, p),
             Some(None) => self.open_events(gid, false),

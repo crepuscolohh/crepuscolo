@@ -105,8 +105,10 @@ from it.
 **Interface**
 
 - Discord's layout, icons, colours and menus, drawn natively: one process, no web page
-- One accent colour (your theme's), icon-only tools in the title bar and short animations that answer what you do.
-  Settings → Accessibility turns them off
+- One frame around one page, with the accent colour (your theme's) only on where you are, the main button and unread
+  counts
+- One **Tools** button for everything Crepuscolo adds; star a tool to keep it in the title bar
+- Short animations that answer what you do. Settings → Accessibility turns them off
 - Dark, Ash and Onyx themes, your account's Nitro theme and every Nitro gradient
 
 **Chat**

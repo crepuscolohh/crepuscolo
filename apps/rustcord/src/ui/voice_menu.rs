@@ -110,7 +110,7 @@ fn label_font() -> FontId {
 pub fn menu_frame(t: &Theme) -> Frame {
     Frame::none()
         .fill(t.bg_floating)
-        .rounding(8.0)
+        .rounding(crate::style::MENU_ROUND)
         .stroke(Stroke::new(1.0_f32, super::ctx_menu_border(t)))
         .shadow(egui::epaint::Shadow { offset: vec2(0.0, 12.0), blur: 24.0, spread: 0.0, color: Color32::from_black_alpha(61) })
         .inner_margin(Margin::same(PAD))

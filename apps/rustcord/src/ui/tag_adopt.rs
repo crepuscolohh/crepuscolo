@@ -4,7 +4,7 @@
 //! Also the sample chat both this modal and Server Settings → Server Tag show.
 
 use crate::app::{RustCord, SettingsTab};
-use crate::style::{medium, rgba, Theme};
+use crate::style::{medium, Theme};
 use discord::model::Id;
 use eframe::egui::{
     self, pos2, text::LayoutJob, vec2, Align2, Color32, CursorIcon, FontFamily, FontId, Painter, Pos2, Rect, Rounding, Sense, Stroke, TextFormat, Ui,
@@ -70,7 +70,7 @@ pub fn tag_chip(ui: &Ui, p: &Painter, t: &Theme, at: Pos2, tag: &str, badge: Opt
     let h = 16.0_f32.max(badge_px + 2.0);
     let badge_w = if badge.is_some() { badge_px + 2.0 } else { 0.0 };
     let r = Rect::from_min_size(at, vec2(4.0 + badge_w + galley.size().x + 4.0, h));
-    p.rect_filled(r, 4.0, rgba(151, 151, 159, 61));
+    p.rect_filled(r, 4.0, crate::style::veil(61));
     if let Some(b) = badge {
         let img = Rect::from_min_size(pos2(r.left() + 4.0, r.center().y - badge_px / 2.0), vec2(badge_px, badge_px));
         egui::Image::new(b.to_string()).tint(Color32::WHITE.gamma_multiply(p.opacity())).paint_at(ui, img);
@@ -156,7 +156,7 @@ impl RustCord {
             let chip_w = 8.0 + if badge.is_some() { 18.0 } else { 0.0 } + tag_w + 8.0 + 2.0;
             let chip = Rect::from_min_size(pos2(row.right() - 9.0 - chip_w, row.center().y - 14.0), vec2(chip_w, 28.0));
             p.rect_filled(chip, 4.0, t.surface_high);
-            p.rect_stroke(chip.shrink(0.5), 4.0, Stroke::new(1.0_f32, rgba(143, 143, 153, 112)));
+            p.rect_stroke(chip.shrink(0.5), 4.0, Stroke::new(1.0_f32, crate::style::veil(112)));
             let mut cx = chip.left() + 9.0;
             if let Some(b) = &badge {
                 egui::Image::new(b.clone()).paint_at(ui, Rect::from_min_size(pos2(cx, chip.center().y - 8.0), vec2(16.0, 16.0)));
@@ -194,7 +194,7 @@ impl RustCord {
             }
             let b2 = Rect::from_min_size(pos2(x, y + 48.0), vec2(w, 40.0));
             let r2 = ui.interact(b2, egui::Id::new("tag_adopt_edit"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-            p.rect_filled(b2, 8.0, rgba(151, 151, 159, if r2.hovered() { 51 } else { 31 }));
+            p.rect_filled(b2, 8.0, crate::style::veil(if r2.hovered() { 51 } else { 31 }));
             p.text(b2.center(), Align2::CENTER_CENTER, "Edit Profile", medium(16.0), Color32::from_rgb(220, 220, 223));
             edit = r2.clicked();
 

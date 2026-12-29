@@ -758,7 +758,7 @@ impl RustCord {
         let area = egui::Area::new(egui::Id::new("forum_sort")).order(egui::Order::Foreground).fixed_pos(at).constrain(true).show(ctx, |ui| {
             Frame::none()
                 .fill(t.bg_floating)
-                .rounding(8.0)
+                .rounding(crate::style::MENU_ROUND)
                 .stroke(Stroke::new(1.0_f32, t.border_subtle))
                 .shadow(egui::epaint::Shadow { offset: vec2(0.0, 8.0), blur: 24.0, spread: 0.0, color: Color32::from_black_alpha(140) })
                 .inner_margin(8.0)

@@ -164,7 +164,7 @@ impl RustCord {
 
         let (head, _) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
         let cols = columns(head.left(), w);
-        for (x, text) in [(head.left() + 8.0, "NAME"), (cols[0], "MEMBER SINCE"), (cols[1], "JOINED DISCORD"), (cols[2], "JOIN METHOD"), (cols[3], "ROLES")] {
+        for (x, text) in [(head.left() + 8.0, "Name"), (cols[0], "Member since"), (cols[1], "Joined Discord"), (cols[2], "Join method"), (cols[3], "Roles")] {
             ui.painter().text(pos2(x, head.center().y), Align2::LEFT_CENTER, text, bold_font(12.0), t.text_muted);
         }
         ui.painter().hline(head.x_range(), head.bottom(), Stroke::new(1.0_f32, t.border_subtle));

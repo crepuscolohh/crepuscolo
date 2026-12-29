@@ -67,7 +67,7 @@ impl RustCord {
                 ui.add_space(4.0);
                 for (i, u) in list.iter().enumerate() {
                     let (row, resp) = ui.allocate_exact_size(vec2(w, 44.0), Sense::click());
-                    ui.painter().rect_filled(row.shrink2(vec2(8.0, 1.0)), 4.0, crate::ui::motion::tint(&resp, Color32::TRANSPARENT, crate::style::rgba(151, 151, 159, 20)));
+                    ui.painter().rect_filled(row.shrink2(vec2(8.0, 1.0)), 4.0, crate::ui::motion::tint(&resp, Color32::TRANSPARENT, crate::style::veil(20)));
                     if i > 0 {
                         ui.painter().hline(row.left() + 16.0..=row.right() - 16.0, row.top(), Stroke::new(1.0_f32, t.border_subtle));
                     }
@@ -114,7 +114,7 @@ impl RustCord {
                             let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
                             if a.answer_id == selected || resp.hovered() {
                                 let alpha = if a.answer_id == selected { 61 } else { 31 };
-                                ui.painter().rect_filled(row.shrink2(vec2(0.0, 1.0)), 8.0, crate::style::rgba(151, 151, 159, alpha));
+                                ui.painter().rect_filled(row.shrink2(vec2(0.0, 1.0)), 8.0, crate::style::veil(alpha));
                             }
                             let mut x = row.left() + 10.0;
                             if let Some(url) = a.poll_media.emoji.as_ref().and_then(emoji_image) {
@@ -218,7 +218,7 @@ impl RustCord {
                                 let (row, resp) = ui.allocate_exact_size(vec2(104.0, 36.0), Sense::click());
                                 let pill = row.shrink2(vec2(8.0, 2.0));
                                 let on = i == selected;
-                                ui.painter().rect_filled(pill, 8.0, crate::ui::motion::mix(Color32::TRANSPARENT, crate::style::rgba(151, 151, 159, if on { 61 } else { 31 }), crate::ui::motion::lit_if(&resp, on || resp.hovered())));
+                                ui.painter().rect_filled(pill, 8.0, crate::ui::motion::mix(Color32::TRANSPARENT, crate::style::veil(if on { 61 } else { 31 }), crate::ui::motion::lit_if(&resp, on || resp.hovered())));
                                 if let Some(url) = emoji_image(&r.emoji) {
                                     egui::Image::new(url).paint_at(ui, Rect::from_center_size(pos2(pill.left() + 20.0, pill.center().y), vec2(20.0, 20.0)));
                                 }

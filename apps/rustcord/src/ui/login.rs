@@ -99,15 +99,17 @@ impl RustCord {
                 self.login.card = Some(Card::Before);
             }
         }
-        CentralPanel::default().frame(Frame::none().fill(t.bg_tertiary)).show(ctx, |ui| {
+        let gap = super::PAGE_GAP;
+        CentralPanel::default().frame(Frame::none().fill(t.frame).inner_margin(egui::Margin { left: gap, right: gap, top: 0.0, bottom: gap })).show(ctx, |ui| {
             let mut area = ui.max_rect();
+            ui.painter().rect_filled(area, crate::style::PAGE_ROUND, t.bg_primary);
             // Adding an account: a bar that says so, whose × goes back to the running one.
             let adding = self.adding_account && self.login.notice.is_none();
             let notice = self.login.notice.clone().or_else(|| adding.then(|| "Log in to add an account".to_string()));
             if let Some(text) = notice {
                 let bar = Rect::from_min_size(area.min, vec2(area.width(), NOTICE));
                 area.min.y = bar.bottom();
-                ui.painter().rect_filled(bar, 0.0, if adding { t.accent } else { t.danger });
+                ui.painter().rect_filled(bar, egui::Rounding { nw: 14.0, ne: 14.0, sw: 0.0, se: 0.0 }, if adding { t.accent } else { t.danger });
                 ui.painter().text(bar.center(), Align2::CENTER_CENTER, text, crate::style::medium(14.0), Color32::WHITE);
                 let close = Rect::from_center_size(pos2(bar.right() - NOTICE / 2.0, bar.center().y), vec2(24.0, 24.0));
                 let b = ui.interact(close, egui::Id::new("login_notice_close"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);

@@ -218,7 +218,6 @@ impl RustCord {
                 }
             }
         }
-        ui.painter().hline(header.x_range(), header.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
 
         let bar_h: f32 = if in_call { 88.0 } else { 0.0 };
         // The voice channel's text chat, on the right.
@@ -291,7 +290,6 @@ impl RustCord {
         }
         if chat_w > 0.0 {
             let panel = Rect::from_min_max(pos2(main_right, header.bottom()), full.max);
-            ui.painter().vline(panel.left(), panel.y_range(), Stroke::new(1.0_f32, t.border_subtle));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(panel).layout(egui::Layout::top_down(egui::Align::Min)));
             if self.voice_chat_panel(&mut child, channel) {
                 self.golive_ui.chat_open = false;
@@ -1037,7 +1035,6 @@ impl RustCord {
                 let hdr = Rect::from_min_size(stage.min, vec2(stage.width(), 32.0));
                 let hp = ui.painter_at(hdr);
                 self.paint_watching_header(ui, &hp, &t, channel, None, streamer, &viewers, hdr.left() + 12.0, hdr.right() - 12.0, hdr.center().y, false);
-                hp.hline(hdr.x_range(), hdr.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
                 let stage_body = stage.with_min_y(hdr.bottom()).shrink2(vec2(12.0, 4.0));
                 let tiles_area = self.watching_stage(ui, &t, stage_body);
                 self.call_tiles(ui, &t, tiles_area, channel, None, false);
@@ -1167,7 +1164,6 @@ impl RustCord {
                 }
             }
         }
-        ui.painter().hline(area.x_range(), area.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
     }
 
     /// Discord's incoming call box: who is calling, "Incoming Call…", decline and accept.

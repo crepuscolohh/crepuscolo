@@ -1566,15 +1566,16 @@ impl RustCord {
         // Discord: sidebar `flex: 1 0 218px`, content `flex: 1 1 800px`.
         let side_w = 218.0 + ((rect.width() - 1018.0) / 2.0).max(0.0);
         let side = Rect::from_min_max(rect.min, pos2(rect.left() + side_w, rect.bottom()));
-        let content = Rect::from_min_max(pos2(side.right(), rect.top()), rect.max);
+        let content = Rect::from_min_max(pos2(side.right(), rect.top()), rect.max - vec2(super::PAGE_GAP, super::PAGE_GAP));
         let col_w = (content.width() - 140.0).clamp(240.0, 740.0);
         let col_left = content.left() + 40.0;
 
         egui::Area::new(egui::Id::new("server_settings")).order(Order::Foreground).fixed_pos(rect.min).constrain(false).show(ctx, |ui| {
             // Covers the app: clicks and hover stop here.
             ui.allocate_exact_size(rect.size(), Sense::click());
-            ui.painter().rect_filled(side, 0.0, t.bg_secondary);
-            ui.painter().rect_filled(content, 0.0, t.bg_primary);
+            // The main window's frame and page.
+            ui.painter().rect_filled(rect, 0.0, t.frame);
+            ui.painter().rect_filled(content, crate::style::PAGE_ROUND, t.bg_primary);
 
             let mut sui = ui.new_child(UiBuilder::new().max_rect(side).layout(Layout::top_down(Align::Min)));
             ScrollArea::vertical().id_salt("ss_sidebar").auto_shrink([false, false]).drag_to_scroll(false).show(&mut sui, |ui| {
@@ -1590,7 +1591,7 @@ impl RustCord {
                 ui.add_space(60.0);
             });
 
-            let mut cui = ui.new_child(UiBuilder::new().max_rect(content).layout(Layout::top_down(Align::Min)));
+            let mut cui = ui.new_child(UiBuilder::new().max_rect(content.shrink2(vec2(0.0, 2.0))).layout(Layout::top_down(Align::Min)));
             let key = (st.page, st.role_sel.is_some());
             ScrollArea::vertical().id_salt(("ss_content", key)).auto_shrink([false, false]).drag_to_scroll(false).show(&mut cui, |ui| {
                 ui.add_space(60.0);
@@ -1614,13 +1615,9 @@ impl RustCord {
             let r = Rect::from_center_size(center, vec2(36.0, 36.0));
             let resp = ui.interact(r, egui::Id::new("ss_esc"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
             let color = crate::ui::motion::tint(&resp, t.interactive_normal, t.interactive_hover);
-            if resp.hovered() {
-                ui.painter().circle_filled(center, 18.0, overlay(0.12));
-            }
-            ui.painter().circle_stroke(center, 17.0, Stroke::new(2.0_f32, color));
+            ui.painter().rect_filled(r, 10.0, crate::ui::motion::tint(&resp, overlay(0.08), overlay(0.16)));
             ui.painter().text(center, Align2::CENTER_CENTER, icon::CLOSE, icon_font(14.0), color);
-            ui.painter().text(center + vec2(0.0, 32.0), Align2::CENTER_CENTER, "ESC", bold_font(13.0), t.interactive_normal);
-            if resp.clicked() {
+            if resp.on_hover_text("Close (Esc)").clicked() {
                 acts.push(Act::Close);
             }
 
@@ -1652,7 +1649,7 @@ impl RustCord {
         match st.target {
             Target::Server(g) => {
                 let Some(gs) = self.store.guilds.get(&g) else { return };
-                side_header(ui, WidgetText::from(bold(gs.guild.name.to_uppercase()).size(12.0).color(t.text_muted)));
+                side_header(ui, WidgetText::from(bold(gs.guild.name.as_str()).size(14.0).color(t.text_muted)));
                 item(ui, st, Page::Overview, "Server Profile");
                 item(ui, st, Page::Tag, "Server Tag");
                 item(ui, st, Page::Engagement, "Engagement");
@@ -1663,7 +1660,7 @@ impl RustCord {
                         return;
                     }
                     side_sep(ui, t);
-                    side_header(ui, WidgetText::from(bold(heading).size(12.0).color(t.text_muted)));
+                    side_header(ui, WidgetText::from(RichText::new(crate::style::sentence_case(heading)).font(crate::style::medium(13.0)).color(t.text_muted)));
                     for (page, label) in items {
                         item(ui, st, *page, label);
                     }
@@ -1700,13 +1697,13 @@ impl RustCord {
                     job.append(glyph, 0.0, TextFormat { font_id: font, color: t.text_muted, valign: Align::Center, ..Default::default() });
                 }
                 job.append(
-                    &Store::channel_label(ch).to_uppercase(),
+                    &Store::channel_label(ch),
                     if glyph.is_empty() { 0.0 } else { 4.0 },
                     TextFormat { font_id: bold_font(12.0), color: t.text_muted, valign: Align::Center, ..Default::default() },
                 );
                 if !category.is_empty() {
                     job.append(
-                        &category.to_uppercase(),
+                        &category,
                         6.0,
                         TextFormat { font_id: FontId::proportional(11.0), color: t.channel_default, valign: Align::Center, ..Default::default() },
                     );
@@ -2175,7 +2172,7 @@ impl RustCord {
         let w = ui.available_width();
         let (hr, _) = ui.allocate_exact_size(vec2(w, 26.0), Sense::hover());
         let total = roles.iter().filter(|r| r.id != g).count();
-        ui.painter().text(hr.left_center(), Align2::LEFT_CENTER, format!("ROLES — {total}"), bold_font(12.0), t.header_secondary);
+        ui.painter().text(hr.left_center(), Align2::LEFT_CENTER, format!("Roles  {total}"), bold_font(14.0), t.header_secondary);
         ui.painter().text(pos2(hr.right() - 170.0, hr.center().y), Align2::LEFT_CENTER, "MEMBERS", bold_font(12.0), t.header_secondary);
         if self.api_busy(&tag_counts(g)) {
             ui.put(Rect::from_center_size(pos2(hr.right() - 92.0, hr.center().y), vec2(12.0, 12.0)), egui::Spinner::new().size(12.0));
@@ -2268,8 +2265,8 @@ impl RustCord {
                 }
                 let Ss { role: role_edit, hex, perm_search, role_perms_tab, modal, .. } = &mut *st;
                 let Some(edit) = role_edit.as_mut() else { return };
-                let heading = if everyone { "@EVERYONE".to_string() } else { edit.cur.name.to_uppercase() };
-                ui.add(Label::new(bold(format!("EDIT ROLE — {heading}")).size(12.0).color(t.header_secondary)).truncate());
+                let heading = if everyone { "@everyone".to_string() } else { edit.cur.name.clone() };
+                ui.add(Label::new(bold(format!("Edit role: {heading}")).size(14.0).color(t.header_secondary)).truncate());
                 ui.add_space(12.0);
                 let names: &[&str] = if everyone { &["Permissions"] } else { &["Display", "Permissions"] };
                 let current = if everyone || *role_perms_tab { names.len() - 1 } else { 0 };
@@ -2352,7 +2349,7 @@ impl RustCord {
         for animated in [false, true] {
             let items: Vec<&Value> = list.iter().filter(|e| vbool(e, "animated") == animated).collect();
             let label = if animated { "Animated Emoji" } else { "Emoji" };
-            ui.label(bold(format!("{label} — {} slots available", slots.saturating_sub(items.len()))).size(16.0).color(t.header_primary));
+            ui.label(bold(format!("{label}, {} slots available", slots.saturating_sub(items.len()))).size(16.0).color(t.header_primary));
             ui.add_space(12.0);
             if items.is_empty() {
                 help(ui, t, if animated { "No animated emoji yet." } else { "No emoji yet. Upload one to get started." });
@@ -2544,7 +2541,7 @@ impl RustCord {
                     || vstr(u, "global_name").to_lowercase().contains(&q)
             })
             .collect();
-        section(ui, t, &format!("BANS — {}", list.len()));
+        section(ui, t, &format!("Bans  {}", list.len()));
         if list.is_empty() {
             empty_state(ui, t, "No Bans", "Members you ban from the member list show up here.");
             return;
@@ -2871,7 +2868,7 @@ impl RustCord {
                         continue;
                     }
                     ui.add_space(20.0);
-                    ui.label(bold(group.to_uppercase()).size(12.0).color(t.header_secondary));
+                    ui.label(bold(*group).size(14.0).color(t.header_primary));
                     ui.add_space(10.0);
                     for p in shown {
                         let state = tri_get(d.allow, d.deny, p.bit);
@@ -3043,9 +3040,9 @@ fn title(ui: &mut Ui, t: &Theme, text: &str) {
     ui.add_space(16.0);
 }
 
-/// Form label ("SERVER NAME").
+/// Form label ("Server name").
 fn section(ui: &mut Ui, t: &Theme, text: &str) {
-    ui.label(bold(text).size(12.0).color(t.header_secondary));
+    ui.label(RichText::new(crate::style::sentence_case(text)).font(crate::style::medium(14.0)).color(t.header_primary));
     ui.add_space(8.0);
 }
 
@@ -3053,11 +3050,8 @@ fn help(ui: &mut Ui, t: &Theme, text: &str) {
     ui.label(RichText::new(text).size(14.0).color(t.text_muted));
 }
 
-fn divider(ui: &mut Ui, t: &Theme) {
-    ui.add_space(28.0);
-    let y = ui.cursor().top();
-    ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0_f32, t.border_subtle));
-    ui.add_space(28.0);
+fn divider(ui: &mut Ui, _t: &Theme) {
+    ui.add_space(44.0);
 }
 
 fn thin_rule(ui: &mut Ui, t: &Theme) {
@@ -3077,7 +3071,7 @@ fn notice(ui: &mut Ui, t: &Theme, text: &str) {
 fn empty_state(ui: &mut Ui, t: &Theme, heading: &str, text: &str) {
     ui.add_space(40.0);
     ui.vertical_centered(|ui| {
-        ui.label(bold(heading.to_uppercase()).size(16.0).color(t.header_secondary));
+        ui.label(bold(heading).size(16.0).color(t.header_primary));
         ui.add_space(6.0);
         ui.label(RichText::new(text).size(14.0).color(t.text_muted));
     });
@@ -3087,18 +3081,18 @@ fn empty_state(ui: &mut Ui, t: &Theme, heading: &str, text: &str) {
 #[allow(clippy::too_many_arguments)]
 fn input(ui: &mut Ui, t: &Theme, id: egui::Id, text: &mut String, hint: &str, rows: usize, limit: usize, width: f32) -> Response {
     let out = Frame::none()
-        .fill(Color32::from_black_alpha(31))
+        .fill(overlay(0.08))
         .rounding(8.0)
-        .stroke(Stroke::new(1.0_f32, overlay(0.2)))
-        .inner_margin(Margin::symmetric(10.0, 8.0))
+        .stroke(Stroke::new(1.0_f32, Color32::TRANSPARENT))
+        .inner_margin(Margin::symmetric(12.0, 8.0))
         .show(ui, |ui| {
             let edit = if rows > 1 { TextEdit::multiline(text).desired_rows(rows) } else { TextEdit::singleline(text) };
             ui.add(
                 edit.id(id)
                     .frame(false)
-                    .hint_text(hint)
+                    .hint_text(RichText::new(hint).color(t.text_muted))
                     .char_limit(limit)
-                    .desired_width((width - 22.0).max(40.0))
+                    .desired_width((width - 26.0).max(40.0))
                     .font(FontId::proportional(15.0))
                     .text_color(t.text_normal),
             )
@@ -3121,6 +3115,7 @@ enum Btn {
 fn btn(ui: &mut Ui, t: &Theme, kind: Btn, text: &str, enabled: bool) -> Response {
     let fg = match kind {
         Btn::Secondary => t.header_primary,
+        Btn::Danger => crate::style::danger_button(t, false).1,
         _ => Color32::WHITE,
     };
     let fg = if enabled { fg } else { fg.gamma_multiply(0.5) };
@@ -3139,13 +3134,7 @@ fn btn(ui: &mut Ui, t: &Theme, kind: Btn, text: &str, enabled: bool) -> Response
                 }
             }
             Btn::Secondary => overlay(if hot { 0.2 } else { 0.12 }),
-            Btn::Danger => {
-                if hot {
-                    darken(t.danger, 0.75)
-                } else {
-                    t.danger
-                }
-            }
+            Btn::Danger => crate::style::danger_button(t, hot).0,
             Btn::Success => {
                 if hot {
                     GREEN_HOVER
@@ -3210,9 +3199,9 @@ fn side_item(ui: &mut Ui, t: &Theme, label: &str, selected: bool, danger: bool) 
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     let hovered = resp.hovered();
     if selected {
-        ui.painter().rect_filled(r, 6.0, t.bg_selected);
+        ui.painter().rect_filled(r, crate::style::ROW_ROUND, t.bg_selected);
     } else if hovered {
-        ui.painter().rect_filled(r, 6.0, t.bg_hover);
+        ui.painter().rect_filled(r, crate::style::ROW_ROUND, t.bg_hover);
     }
     let color = if danger {
         t.danger
@@ -3228,11 +3217,8 @@ fn side_item(ui: &mut Ui, t: &Theme, label: &str, selected: bool, danger: bool) 
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
-fn side_sep(ui: &mut Ui, t: &Theme) {
-    ui.add_space(8.0);
-    let y = ui.cursor().top();
-    ui.painter().hline(ui.max_rect().x_range().shrink(10.0), y, Stroke::new(1.0_f32, t.border_subtle));
-    ui.add_space(8.0);
+fn side_sep(ui: &mut Ui, _t: &Theme) {
+    ui.add_space(14.0);
 }
 
 /// A role (or member) in a narrow list: colour dot and name.
@@ -3259,7 +3245,7 @@ fn add_overwrite_popover(
         .show(ui.ctx(), |ui| {
             Frame::none()
                 .fill(t.bg_floating)
-                .rounding(8.0)
+                .rounding(crate::style::MENU_ROUND)
                 .stroke(Stroke::new(1.0_f32, t.border_subtle))
                 .shadow(egui::epaint::Shadow { offset: vec2(0.0, 8.0), blur: 24.0, spread: 0.0, color: Color32::from_black_alpha(120) })
                 .inner_margin(Margin::same(10.0))
@@ -3288,7 +3274,7 @@ fn add_overwrite_popover(
                             .take(50)
                             .collect();
                         if !roles.is_empty() {
-                            ui.label(bold("ROLES").size(11.0).color(t.text_muted));
+                            ui.label(bold("Roles").size(12.0).color(t.text_muted));
                             ui.add_space(4.0);
                         }
                         for r in roles {
@@ -3302,7 +3288,7 @@ fn add_overwrite_popover(
                         }
                         if !members.is_empty() {
                             ui.add_space(6.0);
-                            ui.label(bold("MEMBERS").size(11.0).color(t.text_muted));
+                            ui.label(bold("Members").size(12.0).color(t.text_muted));
                             ui.add_space(4.0);
                         }
                         for (id, shown, user, avatar) in members {
@@ -3341,7 +3327,7 @@ fn role_list_row(ui: &mut Ui, t: &Theme, label: &str, color: u32, selected: bool
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
     if ui.is_rect_visible(r) {
         if selected {
-            ui.painter().rect_filled(r, 6.0, t.bg_selected);
+            ui.painter().rect_filled(r, crate::style::ROW_ROUND, t.bg_selected);
         } else if resp.hovered() {
             ui.painter().rect_filled(r, 6.0, t.bg_hover);
         }
@@ -3480,7 +3466,7 @@ fn chan_job(t: &Theme, o: &ChanOpt, voice: bool) -> LayoutJob {
     job.append(&o.name, 6.0, TextFormat { font_id: FontId::proportional(14.0), color: t.text_normal, valign: Align::Center, ..Default::default() });
     if !o.category.is_empty() {
         job.append(
-            &o.category.to_uppercase(),
+            &o.category,
             8.0,
             TextFormat { font_id: bold_font(11.0), color: t.text_muted, valign: Align::Center, ..Default::default() },
         );
@@ -3589,7 +3575,7 @@ fn tri(ui: &mut Ui, t: &Theme, id: egui::Id, state: i8) -> Option<i8> {
     out
 }
 
-/// "Careful — you have unsaved changes!" with Reset / Save Changes. Shakes
+/// "You have unsaved changes" with Reset / Save Changes. Shakes
 /// and turns red when you try to leave without saving.
 fn save_bar(ui: &mut Ui, t: &Theme, st: &mut Ss, acts: &mut Vec<Act>, area: Rect, now: f64) {
     let since = now - st.nag_at;
@@ -3597,20 +3583,20 @@ fn save_bar(ui: &mut Ui, t: &Theme, st: &mut Ss, acts: &mut Vec<Act>, area: Rect
     let shake = if nag { ((since * 45.0).sin() * 7.0 * (1.0 - since / 0.9)) as f32 } else { 0.0 };
     let bar = area.translate(vec2(shake, 0.0));
     let shadow = Shadow { offset: vec2(0.0, 6.0), blur: 20.0, spread: 0.0, color: Color32::from_black_alpha(120) };
-    ui.painter().add(shadow.as_shape(bar, 8.0));
-    ui.painter().rect(bar, 8.0, if nag { t.danger } else { t.bg_secondary }, Stroke::new(1.0_f32, t.border_subtle));
+    ui.painter().add(shadow.as_shape(bar, 12.0));
+    ui.painter().rect(bar, 12.0, if nag { t.danger } else { t.bg_floating }, Stroke::new(1.0_f32, t.border_subtle));
     // Swallow clicks on the bar itself.
     ui.interact(bar, egui::Id::new("ss_save_bar"), Sense::click());
     ui.painter_at(bar.shrink(4.0)).text(
         pos2(bar.left() + 16.0, bar.center().y),
         Align2::LEFT_CENTER,
-        "Careful — you have unsaved changes!",
+        "You have unsaved changes",
         bold_font(15.0),
         if nag { Color32::WHITE } else { t.header_primary },
     );
     let mut bui = ui.new_child(UiBuilder::new().max_rect(bar.shrink2(vec2(10.0, 8.0))).layout(Layout::right_to_left(Align::Center)));
     let saving = st.saving();
-    if btn(&mut bui, t, Btn::Success, if saving { "Saving…" } else { "Save Changes" }, !saving).clicked() {
+    if btn(&mut bui, t, Btn::Primary, if saving { "Saving…" } else { "Save Changes" }, !saving).clicked() {
         acts.push(Act::Save);
     }
     bui.add_space(4.0);
@@ -3708,7 +3694,7 @@ fn perms_tab(ui: &mut Ui, t: &Theme, perms: &mut u64, search: &mut String, grant
         }
         any = true;
         ui.add_space(24.0);
-        ui.label(bold(group.to_uppercase()).size(12.0).color(t.header_secondary));
+        ui.label(bold(*group).size(14.0).color(t.header_primary));
         ui.add_space(12.0);
         for d in rows {
             let mut on = *perms & d.bit != 0;

@@ -6,7 +6,7 @@
 
 use crate::app::RustCord;
 use crate::backend::Command;
-use crate::style::{icon, icon_font, medium, rgba, Theme, BOLD};
+use crate::style::{icon, icon_font, medium, Theme, BOLD};
 use discord::model::{channel_kind, Id, User};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, FontFamily, FontId, Key, Order, Rect, ScrollArea, Sense, Stroke, Ui};
 use std::collections::{HashMap, HashSet};
@@ -79,12 +79,12 @@ fn line(painter: &egui::Painter, pos: egui::Pos2, align: Align2, text: &str, fon
 
 /// Discord's grey button (`rgba(148,148,156,.12)`, lighter hovered).
 fn grey(hovered: bool) -> Color32 {
-    rgba(148, 148, 156, if hovered { 51 } else { 31 })
+    crate::style::veil(if hovered { 51 } else { 31 })
 }
 
 /// A field box: Discord's inputs (black 12 %, 1 px light border, 8 px corners).
 fn field(painter: &egui::Painter, r: Rect, focused: bool, t: &Theme) {
-    painter.rect(r, 8.0, Color32::from_black_alpha(31), Stroke::new(1.0_f32, if focused { t.text_link } else { rgba(145, 145, 150, 51) }));
+    painter.rect(r, 8.0, Color32::from_black_alpha(31), Stroke::new(1.0_f32, if focused { t.text_link } else { crate::style::veil(51) }));
 }
 
 impl RustCord {
@@ -299,7 +299,7 @@ impl RustCord {
                                 _ => ("Invite", t.header_primary),
                             };
                             let hot = br.hovered() && state.is_none();
-                            ui.painter().rect(btn, 8.0, if matches!(state, Some(Some(true))) { Color32::TRANSPARENT } else { grey(hot) }, Stroke::new(1.0_f32, rgba(153, 153, 153, 10)));
+                            ui.painter().rect(btn, 8.0, if matches!(state, Some(Some(true))) { Color32::TRANSPARENT } else { grey(hot) }, Stroke::new(1.0_f32, crate::style::veil(10)));
                             ui.painter().text(btn.center(), Align2::CENTER_CENTER, label, medium(14.0), fg);
                             if state.is_none() && br.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && matches!(m.link, Some(Ok(_))) {
                                 m.sent.insert(pick.user.id, None);
@@ -431,7 +431,7 @@ fn settings_view(ui: &mut Ui, p: &egui::Painter, rect: Rect, left: f32, inner_w:
         draft.2 = !draft.2;
     }
     let on = draft.2;
-    p.rect(sw, 12.0, if on { t.accent } else { Color32::from_black_alpha(31) }, Stroke::new(1.0_f32, if on { Color32::TRANSPARENT } else { rgba(150, 150, 160, 51) }));
+    p.rect(sw, 12.0, if on { t.accent } else { Color32::from_black_alpha(31) }, Stroke::new(1.0_f32, if on { Color32::TRANSPARENT } else { crate::style::veil(51) }));
     let knob = if on { pos2(sw.right() - 12.0, sw.center().y) } else { pos2(sw.left() + 12.0, sw.center().y) };
     p.circle_filled(knob, 9.0, Color32::WHITE);
     // Cancel / Generate a New Link.
@@ -445,7 +445,7 @@ fn settings_view(ui: &mut Ui, p: &egui::Painter, rect: Rect, left: f32, inner_w:
             (true, true) => crate::style::brand_hover(),
             (false, h) => grey(h),
         };
-        p.rect(r, 8.0, fill, Stroke::new(1.0_f32, if primary { crate::style::rgba(255, 255, 255, 20) } else { rgba(153, 153, 153, 10) }));
+        p.rect(r, 8.0, fill, Stroke::new(1.0_f32, if primary { crate::style::rgba(255, 255, 255, 20) } else { crate::style::veil(10) }));
         p.text(r.center(), Align2::CENTER_CENTER, label, medium(16.0), if primary { Color32::WHITE } else { t.header_primary });
         if resp.clicked() && dropdown.is_none() {
             result = Some(primary);

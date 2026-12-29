@@ -530,7 +530,7 @@ fn fade(c: Color32, a: f32) -> Color32 {
 
 /// Discord's translucent "mod" grey at `a` (subtle .12, muted .08, strong .2).
 fn modc(a: f32) -> Color32 {
-    rgba(151, 151, 159, (a * 255.0).round() as u8)
+    crate::style::veil((a * 255.0).round() as u8)
 }
 
 /// One line of text in a `line` px tall box whose top-left is `at`.
@@ -1090,10 +1090,9 @@ impl RustCord {
         let mut scroll = self.guild_pages.boosts.levels_scroll;
 
         // Header: the gem and "Server Boosts".
-        TopBottomPanel::top(egui::Id::new("gp_boosts_header")).exact_height(super::HEADER).frame(Frame::none()).show_inside(ui, |ui| {
+        TopBottomPanel::top(egui::Id::new("gp_boosts_header")).exact_height(super::HEADER).show_separator_line(false).frame(Frame::none()).show_inside(ui, |ui| {
             let r = ui.max_rect();
             surface(ui, &t, r, 0.0, t.bg_primary, depth(&t, Depth::Lower));
-            ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0_f32, t.border_subtle));
             ui.painter().text(pos2(r.left() + 25.0, r.center().y), Align2::CENTER_CENTER, icon::BOOST, icon_font(20.0), t.text_muted);
             ui.painter().text(pos2(r.left() + 44.0, r.center().y), Align2::LEFT_CENTER, "Server Boosts", medium(16.0), t.header_primary);
         });
@@ -1102,7 +1101,6 @@ impl RustCord {
         SidePanel::right(egui::Id::new(("gp_boosts_side", gid.0))).exact_width(SIDEBAR_W).resizable(false).show_separator_line(false).frame(Frame::none()).show_inside(ui, |ui| {
             let side = ui.max_rect();
             surface(ui, &t, side, 0.0, t.bg_primary, depth(&t, Depth::Lower));
-            ui.painter().vline(side.left() + 0.5, side.y_range(), Stroke::new(1.0_f32, t.border_subtle));
             let x0 = side.left() + 1.0;
             let inner_w = SIDEBAR_W - 1.0 - 32.0;
             let mut y = side.top();
@@ -1246,7 +1244,6 @@ impl RustCord {
                     acts.push(Act::Boost);
                 }
                 y = card.bottom() + 16.0;
-                ui.painter().hline((x0)..=side.right(), y + 0.5, Stroke::new(1.0_f32, t.border_subtle));
                 y += 1.0;
             }
 

@@ -59,7 +59,7 @@ pub fn builtin() -> Vec<Box<dyn Plugin>> {
         Box::new(SilentMessageToggle),
         Box::new(CharacterCounter),
         Box::new(BetterTimestamps),
-        Box::new(CleanComposer),
+        Box::new(ComposerButtons),
         Box::new(AntiZalgo),
         Box::new(KeywordNotify),
         Box::new(MessageClickActions),

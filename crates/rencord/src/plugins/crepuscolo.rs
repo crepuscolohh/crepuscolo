@@ -1014,17 +1014,17 @@ client_plugin!(
 );
 
 client_plugin!(
-    CleanComposer,
-    "CleanComposer",
-    "CleanComposer",
-    "Hides clutter buttons (Nitro Gift, Stickers, GIF or Apps) from the message box for a cleaner chat bar.",
+    ComposerButtons,
+    "ComposerButtons",
+    "ComposerButtons",
+    "Puts the GIF, Sticker, Gift and Apps buttons back in the message box. Without them, GIFs and stickers are in the emoji picker, gifts and apps in the + menu.",
     None,
     false,
     vec![
-        SettingDef::bool("hideGift", "Hide Nitro Gift button", "Remove the gift box button from the chat bar.", true),
-        SettingDef::bool("hideSticker", "Hide Sticker button", "Remove the sticker picker button.", false),
-        SettingDef::bool("hideGif", "Hide GIF button", "Remove the GIF picker button.", false),
-        SettingDef::bool("hideApps", "Hide Apps button", "Remove the Apps launcher button.", false),
+        SettingDef::bool("showGif", "GIF button", "Opens the picker on its GIFs.", true),
+        SettingDef::bool("showSticker", "Sticker button", "Opens the picker on its stickers.", true),
+        SettingDef::bool("showGift", "Gift button", "Nitro gifts.", true),
+        SettingDef::bool("showApps", "Apps button", "The commands of the apps in this chat.", true),
     ]
 );
 
@@ -1032,10 +1032,10 @@ client_plugin!(
     CustomTopBar,
     "CustomTopBar",
     "CustomTopBar",
-    "Shows the customizable Crepuscolo Quick Action Bar in the top-right title bar (click the Customize button on the bar to toggle each tool).",
+    "Adds the Tools button to the title bar: every Crepuscolo tool in one menu. Star a tool there to keep it in the bar.",
     None,
     true,
-    vec![SettingDef::bool("showPillFrame", "Draw framed pill container", "Wrap the top-right quick buttons inside a subtle bordered pill strip.", true)]
+    vec![]
 );
 
 client_plugin!(
@@ -1200,7 +1200,7 @@ client_plugin!(
     ReadAllNotifications,
     "ReadAllNotifications",
     "ReadAllNotifications",
-    "Adds a compact \"Read All\" button at the top of the server list to clear all unread badges in one click.",
+    "Adds Mark all as read to the Tools menu: every unread badge gone in one click.",
     Some("ReadAllNotificationsButton"),
     true,
     vec![SettingDef::bool("includeDms", "Also mark DMs as read", "Clear unread indicators on Direct Messages and Group DMs too.", true)]

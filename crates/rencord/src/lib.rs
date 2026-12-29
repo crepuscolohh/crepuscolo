@@ -104,7 +104,7 @@ impl PluginMeta {
             "MessageLogger" | "FakeDeafen" | "VoiceLogs" | "ShowHiddenChannels" | "ServerInfo" => PluginOrigin::VencordBd,
             "SplitLargeMessages" | "AutoCapitalize" | "CharacterCounter" | "BlurNSFW"
             | "VoiceEvents" | "BetterFolders" => PluginOrigin::BetterDiscord,
-            "MessageSelect" | "AutoCorrect" | "QuickCommands" | "SpoilerAll" | "CleanComposer"
+            "MessageSelect" | "AutoCorrect" | "QuickCommands" | "SpoilerAll" | "ComposerButtons"
             | "CopyQuote" | "HideDMs" | "VoiceDisconnectAlert" | "AutoIdleMute" | "MoreAccounts"
             | "TokenLogin" | "CustomTopBar" | "CustomRPC" | "QuickSnippets" | "ChatExporter"
             | "QuickScreenshot" | "FocusMode" | "StreamQualityBoost" | "QuickAudioControls"
