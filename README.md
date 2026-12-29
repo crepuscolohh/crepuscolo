@@ -19,8 +19,12 @@ No Electron and no browser engine: one small program that looks and works like D
 </div>
 
 > [!WARNING]
-> Crepuscolo is unofficial and not made or endorsed by Discord. Third-party clients are against
-> Discord's Terms of Service and could get your account flagged or banned. Use it at your own risk.
+> **Discord can suspend accounts that use Crepuscolo. It has already happened:** in December 2026 an
+> account used with it was suspended for suspicious activity. It was later restored, but Discord still
+> refuses its logins from Crepuscolo. We don't know exactly what triggered it.
+>
+> Crepuscolo is unofficial, not made or endorsed by Discord, and third-party clients are against Discord's
+> Terms of Service. Don't use it with an account you can't afford to lose.
 
 Crepuscolo is a modified version of [RustCord](https://github.com/VRonGitHub/RustCord) 0.4.43. It adds the
 parts of Discord that were missing, a calmer animated interface, more plugins and much better Linux support.
@@ -263,7 +267,8 @@ then makes `dist\CrepuscoloSetup-<version>.exe`.
 
 ## FAQ
 
-**Can I get banned for using it?** Any third-party client is against Discord's Terms of Service, so it's possible.
+**Can I get banned for using it?** Any third-party client is against Discord's Terms of Service, and it has
+already happened: see the warning at the top of this page.
 Crepuscolo behaves as much like Discord's web client as it can, but nobody can promise you anything.
 
 **Is there a macOS version?** No. RustCord has one.
