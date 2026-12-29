@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crepuscolo, a native Discord client for Linux and Windows</title>
-<meta name="description" content="Crepuscolo is an unofficial Discord client for Linux and Windows, written in Rust: no Electron, 60 built-in plugins, calls, screen sharing and Discord's own themes.">
+<meta name="description" content="Two unofficial Discord clients for Linux and Windows: a light one written in Rust, with 60 built-in plugins, and the real Discord in Crepuscolo's red.">
 <meta name="theme-color" content="#0c0909">
 <link rel="canonical" href="https://crepuscolohh.github.io/crepuscolo/">
 <link rel="icon" href="img/icon.svg?v=2" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Crepuscolo">
-<meta property="og:description" content="A native Discord client for Linux and Windows, written in Rust. Unofficial.">
+<meta property="og:description" content="Two Discord clients for Linux and Windows: a light one written in Rust, and the real Discord in red. Unofficial.">
 <meta property="og:url" content="https://crepuscolohh.github.io/crepuscolo/">
 <meta property="og:image" content="https://crepuscolohh.github.io/crepuscolo/img/social.png?v=2">
 <meta property="og:image:width" content="1200">
@@ -19,9 +19,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/HankenGrotesk-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
 <!-- (Browsers keep these for ten minutes: change the number with the file, so that an old one never meets a new page.) -->
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script>document.documentElement.classList.add('js')</script>
-<script src="site.js?v=4" defer></script>
+<script src="site.js?v=5" defer></script>
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to the content</a>
@@ -54,7 +54,7 @@
   </div>
   <div class="intro">
     <h1 data-i18n="hero.title">Discord,<br>after sunset.</h1>
-    <p class="lead" data-i18n="hero.lead">A native Discord client for Linux and Windows, written in Rust. No Electron, and nothing new to learn.</p>
+    <p class="lead" data-i18n="hero.lead">Two clients for Linux and Windows: a light one written in Rust, and the real Discord in Crepuscolo’s red.</p>
     <a class="button" href="#download" data-i18n="get">Download</a>
     <a class="plain" href="https://github.com/crepuscolohh/crepuscolo" data-i18n="hero.source">Read the source code</a>
     <p class="note" data-i18n="hero.note">Unofficial. Discord can suspend accounts that use it: <a href="#risk">read this first</a>.</p>
@@ -66,7 +66,7 @@
 
 <section class="page" id="light">
   <h2 data-i18n="light.title">One program, not a browser.</h2>
-  <p class="sub" data-i18n="light.sub">Discord’s own app runs on Electron, which brings a whole copy of Chromium. Crepuscolo is a single native program that draws its own window.</p>
+  <p class="sub" data-i18n="light.sub">Discord’s own app runs on Electron, which brings a whole copy of Chromium. The Crepuscolo written in Rust is a single native program that draws its own window.</p>
   <dl class="numbers">
     <div><dt data-i18n="light.1t">Download</dt><dd><b><span data-size="deb">17</span><small>MB</small></b><span data-i18n="light.1">for the .deb package</span></dd></div>
     <div><dt data-i18n="light.2t">Processes</dt><dd><b>1</b><span data-i18n="light.2">plus small helpers for videos and the login page</span></dd></div>
@@ -141,6 +141,23 @@
   </div>
 </section>
 
+<section class="ruled" id="desktop">
+  <div class="page split wide">
+    <div>
+      <h2 data-i18n="desktop.title">Or the real Discord, in red.</h2>
+      <p class="sub" data-i18n="desktop.sub">Crepuscolo Desktop opens Discord’s own app in a window of Crepuscolo’s, so everything is there. Then it adds a few things.</p>
+      <ul class="checks">
+        <li data-i18n="desktop.1">Links you paste lose their trackers</li>
+        <li data-i18n="desktop.2">Quick replies: a short name becomes a whole text</li>
+        <li data-i18n="desktop.3">Hide that you’re typing, and see how long a call has lasted</li>
+        <li data-i18n="desktop.4">Soundboard sounds in your voice, here too</li>
+      </ul>
+      <p class="get"><a class="button" href="#download" data-pick="desktop" data-i18n="desktop.get">Get Crepuscolo Desktop</a><a class="plain" href="https://github.com/crepuscolohh/project-crepuscolo" data-i18n="desktop.source">Source code</a></p>
+    </div>
+    <img class="shot" src="img/desktop.webp" width="1440" height="860" loading="lazy" data-i18n-alt="alt.desktop" alt="Crepuscolo Desktop: Discord’s own app in red, on a made-up server with channels, a chat and the member list">
+  </div>
+</section>
+
 <section class="ruled" id="privacy">
   <div class="page">
     <h2 class="middle" data-i18n="privacy.title">Your login stays between you and Discord.</h2>
@@ -159,6 +176,7 @@
         <li data-i18n="privacy.4"><b>Built in public.</b> GitHub builds and tests every file from the public code.</li>
       </ul>
     </div>
+    <p class="aside-note" data-i18n="privacy.desktop"><b>This is the Rust version.</b> With Crepuscolo Desktop you sign in on Discord’s page too, but it’s Discord’s web app: your login is kept as a browser keeps it, and Discord’s own tracking is there.</p>
   </div>
 </section>
 
@@ -166,9 +184,9 @@
   <div class="panel risk">
     <h2 data-i18n="risk.title">Discord can suspend your account for using this.</h2>
     <div>
-      <p data-i18n="risk.1">It has already happened. In December 2026 an account used with Crepuscolo was suspended for suspicious activity. It was later restored, but Discord still refuses its logins from Crepuscolo. A second account then had the same problem after logging in. We don’t know exactly what triggered it.</p>
-      <p data-i18n="risk.2">Crepuscolo is unofficial, and third-party clients are against Discord’s Terms of Service. Don’t use it with an account you can’t afford to lose.</p>
-      <p data-i18n="risk.3">To look around without an account, start the demo. Its servers and people are made up, and it never logs in.</p>
+      <p data-i18n="risk.1">It has already happened. In December 2026 an account used with the Rust version was suspended for suspicious activity. It was later restored, but Discord still refuses its logins from there. A second account then had the same problem after logging in. We don’t know exactly what triggered it.</p>
+      <p data-i18n="risk.2">Crepuscolo Desktop is new, and we don’t know yet how Discord treats it. Both are unofficial, and third-party or modified clients are against Discord’s Terms of Service. Don’t use them with an account you can’t afford to lose.</p>
+      <p data-i18n="risk.3">To look around without an account, start the Rust version’s demo. Its servers and people are made up, and it never logs in.</p>
       <div class="code"><pre><code><span class="cmd">crepuscolo --demo</span></code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
     </div>
   </div>
@@ -181,6 +199,12 @@
       <a class="plain" href="https://github.com/crepuscolohh/crepuscolo/releases" data-i18n="news.all">Every version</a>
     </div>
     <ol class="timeline">
+      <li data-version="desktop-0.1.0">
+        <p class="when"><time datetime="2026-12-30">30 December 2026</time><span>Desktop 0.1.0</span></p>
+        <div><h3 data-i18n="news.d010t">Crepuscolo Desktop</h3>
+        <p data-i18n="news.d010">A second client: Discord’s own app in Crepuscolo’s red, with clean links, quick replies, a call timer and sounds in your voice.</p>
+        <a class="plain" href="https://github.com/crepuscolohh/project-crepuscolo/releases/tag/v0.1.0" data-i18n="news.notes">Release notes</a></div>
+      </li>
       <li data-version="0.6.1">
         <p class="when"><time datetime="2026-12-29">29 December 2026</time><span>0.6.1</span></p>
         <div><h3 data-i18n="news.061t">Better manners with Discord</h3>
@@ -205,21 +229,59 @@
 
 <section class="ruled download" id="download">
   <div class="page">
-    <h2 data-i18n="download.title">Download Crepuscolo.</h2>
-    <p class="sub"><span data-i18n="download.version">Version</span> <span data-latest>0.6.1</span>. <span data-i18n="download.sub">Free for noncommercial use, on 64-bit Intel and AMD PCs.</span></p>
-    <ul class="panel files">
-      <li data-os="linux"><a data-asset="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo_0.6.1_amd64.deb"><strong>Debian, Ubuntu, Mint</strong><span class="file">crepuscolo_0.6.1_amd64.deb</span><span class="size">17 MB</span></a><a class="sha" data-sha="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo_0.6.1_amd64.deb.sha256">sha256</a></li>
-      <li data-os="linux"><a data-asset="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo-0.6.1-linux-x86_64.tar.gz"><strong data-i18n="download.tar">Any other Linux</strong><span class="file">crepuscolo-0.6.1-linux-x86_64.tar.gz</span><span class="size">25 MB</span></a><a class="sha" data-sha="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo-0.6.1-linux-x86_64.tar.gz.sha256">sha256</a></li>
-      <li data-os="linux"><a data-asset="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1-linux-x86_64"><strong data-i18n="download.setup">Linux, with an installer</strong><span class="file">CrepuscoloSetup-0.6.1-linux-x86_64</span><span class="size">25 MB</span></a><a class="sha" data-sha="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1-linux-x86_64.sha256">sha256</a></li>
-      <li data-os="windows"><a data-asset="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1.exe"><strong data-i18n="download.exe">Windows 10 and 11</strong><span class="file">CrepuscoloSetup-0.6.1.exe</span><span class="size">20 MB</span></a><a class="sha" data-sha="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1.exe.sha256">sha256</a></li>
-    </ul>
-    <div class="how">
-      <div>
-        <p data-i18n="download.linux"><b>Linux.</b> You need a distribution from 2022 or newer. Install the .deb from the folder you downloaded it to:</p>
-        <div class="code"><pre><code><span class="cmd">sudo apt install ./<span data-file="deb">crepuscolo_0.6.1_amd64.deb</span></span></code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
+    <h2 data-i18n="download.title">Which one do you want?</h2>
+    <p class="sub" data-i18n="download.sub">Both are free for noncommercial use, on 64-bit Intel and AMD PCs. They’re separate programs, so you can have both.</p>
+    <fieldset class="which">
+      <legend data-i18n="download.title">Which one do you want?</legend>
+      <label>
+        <img src="img/desktop.webp" width="1440" height="860" loading="lazy" alt="">
+        <span class="name"><input type="radio" name="which" value="desktop"><strong>Crepuscolo Desktop</strong></span>
+        <span class="what" data-i18n="which.desktop">The real Discord, in red. Everything works as on Discord’s website, but it’s a bigger program: Chromium is inside.</span>
+        <span class="facts" data-i18n="which.desktopFacts">About 100 MB. New: little tried so far.</span>
+      </label>
+      <label>
+        <img src="img/window.webp" width="2240" height="1338" loading="lazy" alt="">
+        <span class="name"><input type="radio" name="which" value="native"><strong>Crepuscolo</strong></span>
+        <span class="what" data-i18n="which.native">A client of its own, written in Rust. Light, with 60 plugins and 24 themes, but Discord has refused logins from it.</span>
+        <span class="facts" data-i18n="which.nativeFacts">About 20 MB. Has a demo without an account.</span>
+      </label>
+    </fieldset>
+    <p class="pick" data-i18n="download.pick">Choose one to see its files.</p>
+
+    <div class="chosen" data-which="desktop">
+      <h3>Crepuscolo Desktop <span data-latest="desktop">0.1.0</span></h3>
+      <ul class="panel files">
+        <li data-os="linux"><a data-asset="d-deb" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.1.0/crepuscolo-desktop_0.1.0_amd64.deb"><strong>Debian, Ubuntu, Mint</strong><span class="file">crepuscolo-desktop_0.1.0_amd64.deb</span><span class="size">98 MB</span></a><a class="sha" data-sha="d-deb" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.1.0/crepuscolo-desktop_0.1.0_amd64.deb.sha256">sha256</a></li>
+        <li data-os="linux"><a data-asset="d-tar" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.1.0/crepuscolo-desktop-0.1.0-linux-x86_64.tar.gz"><strong data-i18n="download.tar">Any other Linux</strong><span class="file">crepuscolo-desktop-0.1.0-linux-x86_64.tar.gz</span><span class="size">124 MB</span></a><a class="sha" data-sha="d-tar" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.1.0/crepuscolo-desktop-0.1.0-linux-x86_64.tar.gz.sha256">sha256</a></li>
+        <li data-os="windows"><a data-asset="d-exe" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.1.0/CrepuscoloDesktopSetup-0.1.0.exe"><strong data-i18n="download.exe">Windows 10 and 11</strong><span class="file">CrepuscoloDesktopSetup-0.1.0.exe</span><span class="size">116 MB</span></a><a class="sha" data-sha="d-exe" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.1.0/CrepuscoloDesktopSetup-0.1.0.exe.sha256">sha256</a></li>
+      </ul>
+      <div class="how">
+        <div>
+          <p data-i18n="download.dlinux"><b>Linux.</b> Install the .deb from the folder you downloaded it to:</p>
+          <div class="code"><pre><code><span class="cmd">sudo apt install ./<span data-file="d-deb">crepuscolo-desktop_0.1.0_amd64.deb</span></span></code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
+        </div>
+        <p data-i18n="download.dtar"><b>Any other Linux.</b> Unpack the archive and run <code>./install.sh</code>: it installs for you only, without root.</p>
+        <p data-i18n="download.dwindows"><b>Windows.</b> The installer isn’t signed, so SmartScreen may warn you: choose “More info”, then “Run anyway”.</p>
+        <p data-i18n="download.dupdate"><b>Updates.</b> Crepuscolo Desktop doesn’t update itself. Install the new version over the old one: your settings and login stay.</p>
       </div>
-      <p data-i18n="download.windows"><b>Windows.</b> The installer isn’t signed, so SmartScreen may warn you: choose “More info”, then “Run anyway”. This version gets less everyday use than the Linux one.</p>
-      <p data-i18n="download.update"><b>Updates.</b> Crepuscolo doesn’t update itself. Install the new version over the old one: your settings and login stay.</p>
+    </div>
+
+    <div class="chosen" data-which="native">
+      <h3>Crepuscolo <span data-latest="native">0.6.1</span></h3>
+      <ul class="panel files">
+        <li data-os="linux"><a data-asset="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo_0.6.1_amd64.deb"><strong>Debian, Ubuntu, Mint</strong><span class="file">crepuscolo_0.6.1_amd64.deb</span><span class="size">17 MB</span></a><a class="sha" data-sha="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo_0.6.1_amd64.deb.sha256">sha256</a></li>
+        <li data-os="linux"><a data-asset="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo-0.6.1-linux-x86_64.tar.gz"><strong data-i18n="download.tar">Any other Linux</strong><span class="file">crepuscolo-0.6.1-linux-x86_64.tar.gz</span><span class="size">25 MB</span></a><a class="sha" data-sha="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/crepuscolo-0.6.1-linux-x86_64.tar.gz.sha256">sha256</a></li>
+        <li data-os="linux"><a data-asset="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1-linux-x86_64"><strong data-i18n="download.setup">Linux, with an installer</strong><span class="file">CrepuscoloSetup-0.6.1-linux-x86_64</span><span class="size">25 MB</span></a><a class="sha" data-sha="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1-linux-x86_64.sha256">sha256</a></li>
+        <li data-os="windows"><a data-asset="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1.exe"><strong data-i18n="download.exe">Windows 10 and 11</strong><span class="file">CrepuscoloSetup-0.6.1.exe</span><span class="size">20 MB</span></a><a class="sha" data-sha="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.6.1/CrepuscoloSetup-0.6.1.exe.sha256">sha256</a></li>
+      </ul>
+      <div class="how">
+        <div>
+          <p data-i18n="download.linux"><b>Linux.</b> You need a distribution from 2022 or newer. Install the .deb from the folder you downloaded it to:</p>
+          <div class="code"><pre><code><span class="cmd">sudo apt install ./<span data-file="deb">crepuscolo_0.6.1_amd64.deb</span></span></code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
+        </div>
+        <p data-i18n="download.windows"><b>Windows.</b> The installer isn’t signed, so SmartScreen may warn you: choose “More info”, then “Run anyway”. This version gets less everyday use than the Linux one.</p>
+        <p data-i18n="download.update"><b>Updates.</b> Crepuscolo doesn’t update itself. Install the new version over the old one: your settings and login stay.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -241,6 +303,7 @@
       <a href="#risk" data-i18n="footer.risk">Before you use it</a>
       <a href="#download" data-i18n="nav.download">Download</a>
       <a href="https://github.com/crepuscolohh/crepuscolo">GitHub</a>
+      <a href="https://github.com/crepuscolohh/project-crepuscolo" data-i18n="footer.desktop">Crepuscolo Desktop on GitHub</a>
       <a href="https://github.com/crepuscolohh/crepuscolo/blob/main/CHANGELOG.md" data-i18n="footer.changelog">Changelog</a>
       <a href="https://github.com/crepuscolohh/crepuscolo/issues" data-i18n="footer.issues">Report a problem</a>
       <a href="https://github.com/crepuscolohh/crepuscolo/blob/main/LICENSE" data-i18n="footer.license">Licence</a>

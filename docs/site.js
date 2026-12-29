@@ -30,11 +30,15 @@ $$('.copy').forEach(b => b.addEventListener('click', async () => {
 /* ---- This computer ---- */
 
 const os = /Windows/.test(navigator.userAgent) ? 'windows' : /Linux|X11/.test(navigator.userAgent) && !/Android|CrOS/.test(navigator.userAgent) ? 'linux' : null;
-const mine = os && $(`.files li[data-os=${os}]`);
-if (mine) {
+for (const files of os ? $$('.files') : []) {
+  const mine = $(`li[data-os=${os}]`, files);
   mine.classList.add('yours');
-  mine.parentElement.prepend(mine);
+  files.prepend(mine);
 }
+
+/* ---- Which one to download ---- */
+
+$$('[data-pick]').forEach(a => a.addEventListener('click', () => { $(`[name=which][value=${a.dataset.pick}]`).checked = true; }));
 
 /* ---- English and Italian ---- */
 
@@ -43,12 +47,12 @@ const IT = {
   skip: 'Vai al contenuto',
   'nav.main': 'Principale', 'nav.features': 'Funzioni', 'nav.privacy': 'Privacy', 'nav.news': 'Novità', 'nav.download': 'Scarica',
   'hero.title': 'Discord,<br>dopo il tramonto.',
-  'hero.lead': 'Un client Discord nativo per Linux e Windows, scritto in Rust. Niente Electron e niente da imparare da capo.',
+  'hero.lead': 'Due client per Linux e Windows: uno leggero scritto in Rust, e il vero Discord nel rosso di Crepuscolo.',
   get: 'Scarica', 'get.linux': 'Scarica per Linux', 'get.windows': 'Scarica per Windows',
   'hero.source': 'Leggi il codice sorgente',
   'hero.note': 'Non è ufficiale. Discord può sospendere gli account che lo usano: <a href="#risk">leggi prima qui</a>.',
   'light.title': 'Un programma, non un browser.',
-  'light.sub': 'L’app di Discord gira su Electron, che si porta dietro un’intera copia di Chromium. Crepuscolo è un solo programma nativo che disegna da sé la propria finestra.',
+  'light.sub': 'L’app di Discord gira su Electron, che si porta dietro un’intera copia di Chromium. Il Crepuscolo scritto in Rust è un solo programma nativo che disegna da sé la propria finestra.',
   'light.1t': 'Download', 'light.1': 'per il pacchetto .deb',
   'light.2t': 'Processi', 'light.2': 'oltre ai piccoli programmi che servono per i video e per l’accesso',
   'light.3t': 'Plugin', 'light.3': 'già inclusi, ognuno con le sue impostazioni',
@@ -68,30 +72,50 @@ const IT = {
   'servers.title': 'Server', 'servers.text': 'Scoprine di nuovi, scegli canali e ruoli e crea eventi, anche quelli che si ripetono ogni settimana.',
   'friends.title': 'Amici', 'friends.text': 'Messaggi diretti e gruppi, profili, stati, Rich Presence e Spotify, e una posta in arrivo per ciò che ti sei perso.',
   'plugins.text': 'Versioni native di plugin famosi di Vencord. Tieni leggibili i messaggi eliminati, togli i tracker dai link, salva le risposte che scrivi spesso.',
+  'desktop.title': 'Oppure il vero Discord, in rosso.',
+  'desktop.sub': 'Crepuscolo Desktop apre l’app di Discord in una finestra di Crepuscolo, quindi c’è tutto. Poi aggiunge qualcosa di suo.',
+  'desktop.1': 'I link che incolli perdono i tracker',
+  'desktop.2': 'Risposte rapide: un nome breve diventa tutto un testo',
+  'desktop.3': 'Nascondi che stai scrivendo e vedi da quanto dura una chiamata',
+  'desktop.4': 'I suoni della soundboard nella tua voce, anche qui',
+  'desktop.get': 'Scarica Crepuscolo Desktop', 'desktop.source': 'Codice sorgente',
   'privacy.title': 'Il tuo accesso resta tra te e Discord.',
   'privacy.check': 'Ogni file ha un checksum, così puoi controllare ciò che hai scaricato. Mettilo nella stessa cartella:',
   'privacy.1': '<b>La pagina di accesso è di Discord.</b> Si apre in un browser incorporato che si chiude appena sei dentro.',
   'privacy.2': '<b>Nel tuo portachiavi.</b> La sessione è salvata nel portachiavi del desktop o in Gestione credenziali di Windows, e viene mandata solo a Discord.',
   'privacy.3': '<b>Nessuna telemetria.</b> Crepuscolo non ha un server suo e non chiama gli indirizzi di tracciamento di Discord. <a href="https://github.com/crepuscolohh/crepuscolo#privacy-and-security">Guarda a cosa si collega</a>.',
   'privacy.4': '<b>Compilato in pubblico.</b> GitHub compila e prova ogni file a partire dal codice pubblico.',
+  'privacy.desktop': '<b>Questa è la versione in Rust.</b> Anche con Crepuscolo Desktop accedi dalla pagina di Discord, ma è la sua app web: l’accesso è conservato come in un browser, e il tracciamento di Discord c’è.',
   'risk.title': 'Discord può sospenderti l’account per questo.',
-  'risk.1': 'È già successo. A dicembre 2026 un account usato con Crepuscolo è stato sospeso per attività sospetta. Poi è stato ripristinato, ma Discord rifiuta ancora i suoi accessi da Crepuscolo. Poi un secondo account ha avuto lo stesso problema dopo l’accesso. Non sappiamo di preciso che cosa l’abbia causato.',
-  'risk.2': 'Crepuscolo non è ufficiale e i client di terze parti violano i Termini di servizio di Discord. Non usarlo con un account che non puoi permetterti di perdere.',
-  'risk.3': 'Per dare un’occhiata senza account, avvia la demo. Server e persone sono inventati, e non accede mai a Discord.',
+  'risk.1': 'È già successo. A dicembre 2026 un account usato con la versione in Rust è stato sospeso per attività sospetta. Poi è stato ripristinato, ma Discord rifiuta ancora i suoi accessi da lì. Poi un secondo account ha avuto lo stesso problema dopo l’accesso. Non sappiamo di preciso che cosa l’abbia causato.',
+  'risk.2': 'Crepuscolo Desktop è nuovo e non sappiamo ancora come lo tratti Discord. Nessuno dei due è ufficiale, e i client modificati o di terze parti violano i Termini di servizio di Discord. Non usarli con un account che non puoi permetterti di perdere.',
+  'risk.3': 'Per dare un’occhiata senza account, avvia la demo della versione in Rust. Server e persone sono inventati, e non accede mai a Discord.',
   'news.title': 'Le novità.', 'news.all': 'Tutte le versioni', 'news.notes': 'Note di rilascio',
+  'news.d010t': 'Crepuscolo Desktop', 'news.d010': 'Un secondo client: l’app di Discord nel rosso di Crepuscolo, con link puliti, risposte rapide, durata della chiamata e suoni nella tua voce.',
   'news.061t': 'Più educato con Discord', 'news.061': 'Discord riconosce il tuo PC da un accesso all’altro, le attese lunghe sono rispettate e ci sono meno richieste ripetute. Non sappiamo se questo renda le sospensioni meno probabili.',
   'news.060t': 'Un nuovo aspetto', 'news.060': 'Una cornice, una pagina e il rosso solo dove significa qualcosa. Un solo pulsante, Tools, al posto di una fila di 17 icone.',
   'news.051t': 'Un avviso prima dell’accesso', 'news.051': 'Crepuscolo spiega il rischio prima di aprire la pagina di accesso di Discord, e gli manda meno richieste.',
-  'download.title': 'Scarica Crepuscolo.', 'download.version': 'Versione', 'download.sub': 'Gratuito per usi non commerciali, su PC Intel e AMD a 64 bit.',
+  'download.title': 'Quale vuoi?',
+  'download.sub': 'Sono gratuiti per usi non commerciali, su PC Intel e AMD a 64 bit. Sono programmi separati, quindi puoi averli entrambi.',
+  'download.pick': 'Scegline uno per vedere i suoi file.',
+  'which.desktop': 'Il vero Discord, in rosso. Funziona tutto come sul sito di Discord, ma è un programma più grande: dentro c’è Chromium.',
+  'which.desktopFacts': 'Circa 100 MB. È nuovo: finora provato poco.',
+  'which.native': 'Un client tutto suo, scritto in Rust. Leggero, con 60 plugin e 24 temi, ma Discord ne ha rifiutato gli accessi.',
+  'which.nativeFacts': 'Circa 20 MB. Ha una demo senza account.',
+  'download.dlinux': '<b>Linux.</b> Installa il .deb dalla cartella in cui l’hai scaricato:',
+  'download.dtar': '<b>Altre distribuzioni Linux.</b> Estrai l’archivio e avvia <code>./install.sh</code>: installa solo per te, senza root.',
+  'download.dwindows': '<b>Windows.</b> L’installer non è firmato, quindi SmartScreen può avvisarti: scegli «Ulteriori informazioni», poi «Esegui comunque».',
+  'download.dupdate': '<b>Aggiornamenti.</b> Crepuscolo Desktop non si aggiorna da solo. Installa la nuova versione sopra la vecchia: impostazioni e accesso restano.',
   'download.tar': 'Altre distribuzioni Linux', 'download.setup': 'Linux, con installer', 'download.exe': 'Windows 10 e 11',
   'download.linux': '<b>Linux.</b> Serve una distribuzione del 2022 o più recente. Installa il .deb dalla cartella in cui l’hai scaricato:',
   'download.windows': '<b>Windows.</b> L’installer non è firmato, quindi SmartScreen può avvisarti: scegli «Ulteriori informazioni», poi «Esegui comunque». Questa versione è meno usata ogni giorno di quella per Linux.',
   'download.update': '<b>Aggiornamenti.</b> Crepuscolo non si aggiorna da solo. Installa la nuova versione sopra la vecchia: impostazioni e accesso restano.',
-  'footer.links': 'Collegamenti', 'footer.risk': 'Prima di usarlo', 'footer.changelog': 'Registro delle modifiche', 'footer.issues': 'Segnala un problema', 'footer.license': 'Licenza',
+  'footer.links': 'Collegamenti', 'footer.desktop': 'Crepuscolo Desktop su GitHub', 'footer.risk': 'Prima di usarlo', 'footer.changelog': 'Registro delle modifiche', 'footer.issues': 'Segnala un problema', 'footer.license': 'Licenza',
   'footer.rustcord': 'Una versione modificata di <a href="https://github.com/VRonGitHub/RustCord">RustCord</a> di VRonGitHub, che non c’entra con questo progetto. Gratuito per usi non commerciali, con licenza PolyForm Noncommercial.',
   'footer.discord': 'Non è realizzato né approvato da Discord. Il nome e la grafica di Discord appartengono a Discord Inc.',
   'footer.design': 'La grafica di questa pagina segue quella di <a href="https://rustcord.app/">rustcord.app</a>.',
   'alt.window': 'Crepuscolo nel suo tema rosso: i canali di un server, una chat con messaggi formattati, codice e reazioni, e l’elenco dei membri',
+  'alt.desktop': 'Crepuscolo Desktop: l’app di Discord in rosso, su un server inventato con canali, una chat e l’elenco dei membri',
   'alt.calls': 'Una chiamata con la soundboard aperta e «Play Sounds in My Voice» attivo',
   'alt.themes': 'Una chat in cui il granchio Ferris mostra la sua nuova immagine del profilo, nel tema scelto',
   'alt.chat': 'Il selettore delle emoji, aperto sulle più usate',
@@ -132,37 +156,45 @@ $('.lang').addEventListener('click', () => {
   try { localStorage.setItem('lang', lang); } catch { /* private window: only for this visit */ }
 });
 
-/* ---- The newest release ---- */
+/* ---- The newest releases ---- */
 
-// The links in the page are 0.6.1's. If there's something newer, use that.
-const KINDS = { deb: /_amd64\.deb$/, tar: /-linux-x86_64\.tar\.gz$/, setup: /^CrepuscoloSetup-.*-linux-x86_64$/, exe: /^CrepuscoloSetup-[\d.]+\.exe$/ };
-fetch('https://api.github.com/repos/crepuscolohh/crepuscolo/releases/latest')
-  .then(r => r.ok ? r.json() : Promise.reject(r.status))
-  .then(({ tag_name, html_url, published_at, assets }) => {
-    const version = tag_name.replace(/^v/, '');
-    $('[data-latest]').textContent = version;
-    for (const [kind, name] of Object.entries(KINDS)) {
-      const file = assets.find(a => name.test(a.name)), link = $(`[data-asset=${kind}]`);
-      if (!file) continue;
-      const size = Math.round(file.size / 1e6);
-      link.href = file.browser_download_url;
-      $('.file', link).textContent = file.name;
-      $('.size', link).textContent = `${size} MB`;
-      $$(`[data-sha=${kind}]`).forEach(a => { a.href = `${file.browser_download_url}.sha256`; });
-      $$(`[data-file=${kind}]`).forEach(el => { el.textContent = file.name; });
-      $$(`[data-size=${kind}]`).forEach(el => { el.textContent = size; });
-    }
-    // A version this page doesn't know yet goes on top of the list.
-    if ($(`.timeline [data-version="${CSS.escape(version)}"]`)) return;
-    const first = $('.timeline li'), item = first.cloneNode(true);
-    item.dataset.version = version;
-    const time = $('time', item);
-    time.dateTime = published_at.slice(0, 10);
-    time.textContent = day(time.dateTime);
-    $('.when span', item).textContent = version;
-    $('h3', item).replaceWith(Object.assign(document.createElement('h3'), { textContent: `Crepuscolo ${version}` }));
-    $('div p', item).remove();
-    $('a', item).href = html_url;
-    first.before(item);
-  })
-  .catch(() => { /* offline or rate limited: the links in the page still work */ });
+// The links in the page are 0.6.1's and Desktop 0.1.0's. If there's something newer, use that.
+const PROGRAMS = [
+  { repo: 'crepuscolo', which: 'native', name: 'Crepuscolo', known: v => v, label: v => v,
+    kinds: { deb: /_amd64\.deb$/, tar: /-linux-x86_64\.tar\.gz$/, setup: /^CrepuscoloSetup-.*-linux-x86_64$/, exe: /^CrepuscoloSetup-[\d.]+\.exe$/ } },
+  { repo: 'project-crepuscolo', which: 'desktop', name: 'Crepuscolo Desktop', known: v => `desktop-${v}`, label: v => `Desktop ${v}`,
+    kinds: { 'd-deb': /_amd64\.deb$/, 'd-tar': /-linux-x86_64\.tar\.gz$/, 'd-exe': /^CrepuscoloDesktopSetup-[\d.]+\.exe$/ } },
+];
+for (const program of PROGRAMS) {
+  fetch(`https://api.github.com/repos/crepuscolohh/${program.repo}/releases/latest`)
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(release => show(program, release))
+    .catch(() => { /* offline or rate limited: the links in the page still work */ });
+}
+function show({ which, name, known, label, kinds }, { tag_name, html_url, published_at, assets }) {
+  const version = tag_name.replace(/^v/, '');
+  $(`[data-latest=${which}]`).textContent = version;
+  for (const [kind, pattern] of Object.entries(kinds)) {
+    const file = assets.find(a => pattern.test(a.name)), link = $(`[data-asset=${kind}]`);
+    if (!file) continue;
+    const size = Math.round(file.size / 1e6);
+    link.href = file.browser_download_url;
+    $('.file', link).textContent = file.name;
+    $('.size', link).textContent = `${size} MB`;
+    $$(`[data-sha=${kind}]`).forEach(a => { a.href = `${file.browser_download_url}.sha256`; });
+    $$(`[data-file=${kind}]`).forEach(el => { el.textContent = file.name; });
+    $$(`[data-size=${kind}]`).forEach(el => { el.textContent = size; });
+  }
+  // A version this page doesn't know yet goes on top of the list.
+  if ($(`.timeline [data-version="${CSS.escape(known(version))}"]`)) return;
+  const first = $('.timeline li'), item = first.cloneNode(true);
+  item.dataset.version = known(version);
+  const time = $('time', item);
+  time.dateTime = published_at.slice(0, 10);
+  time.textContent = day(time.dateTime);
+  $('.when span', item).textContent = label(version);
+  $('h3', item).replaceWith(Object.assign(document.createElement('h3'), { textContent: `${name} ${version}` }));
+  $('div p', item).remove();
+  $('a', item).href = html_url;
+  first.before(item);
+}

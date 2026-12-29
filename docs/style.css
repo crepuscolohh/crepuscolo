@@ -110,6 +110,11 @@ section:not(.hero) { padding-block: clamp(80px, 11vw, 120px); }
 .checks b { color: var(--text); }
 .split .checks { margin-top: 28px; }
 
+.split.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 48px 60px; }
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 32px; }
+.aside-note { max-width: 46em; margin-top: 24px; color: var(--muted); }
+.aside-note b { color: var(--text); }
+
 .band { text-align: center; overflow: hidden; }
 .band .sub { margin-inline: auto; }
 .themes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: fit-content; margin: 34px auto 28px; padding: 4px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
@@ -181,6 +186,31 @@ section#risk { padding-top: 0; scroll-margin-top: 28px; }
 .download::before { content: ""; position: absolute; left: 50%; bottom: -420px; width: min(1300px, 130%); height: 800px; translate: -50%; background: radial-gradient(50% 50% at 50% 50%, rgb(204 47 61 / .34), transparent); pointer-events: none; }
 .download .page { position: relative; }
 .download h2, .download .sub { text-align: center; margin-inline: auto; }
+.which { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 840px; margin: 42px auto 0; padding: 0; border: 0; }
+.which legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.which label { position: relative; display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding-bottom: 20px; border-radius: 12px; background: var(--panel); cursor: pointer; transition: background .15s; }
+/* (The edge goes over the picture.) */
+.which label::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s; pointer-events: none; }
+.which label:hover { background: #1a1515; }
+.which label:has(:checked) { background: #221214; }
+.which label:has(:checked)::after { box-shadow: inset 0 0 0 2px var(--red-up); }
+.which label:has(:focus-visible) { outline: 2px solid var(--coral); outline-offset: 3px; }
+.which img { width: 100%; height: 170px; margin-bottom: 10px; object-fit: cover; object-position: 0 0; }
+.which span { padding-inline: 20px; }
+.name { display: flex; align-items: center; gap: 11px; }
+.name strong { font-size: 1.2rem; }
+.name input { width: 18px; height: 18px; margin: 0; accent-color: var(--red-up); outline: none; cursor: inherit; }
+.what { color: #d8cccc; }
+.facts { margin-top: auto; color: var(--muted); font-size: 1rem; }
+.pick { margin-top: 26px; text-align: center; color: var(--muted); }
+/* (A browser that doesn't know :has shows the files of both.) */
+.download:has(.which) .chosen { display: none; }
+.download:has([value=desktop]:checked) [data-which=desktop], .download:has([value=native]:checked) [data-which=native] { display: block; animation: show .25s ease-out; }
+.download:has(.which :checked) .pick { display: none; }
+@keyframes show { from { opacity: 0; translate: 0 8px; } }
+.chosen h3 { margin-top: 44px; text-align: center; }
+.chosen h3 span { color: var(--muted); }
+.chosen .files { margin-top: 18px; }
 .files { max-width: 840px; margin: 42px auto 0; padding: 6px; }
 .files li { display: flex; align-items: baseline; border-radius: 8px; transition: background .15s; }
 .files li:hover { background: rgb(255 235 235 / .05); }
@@ -213,8 +243,9 @@ footer a:hover { color: var(--text); }
   .numbers { grid-template-columns: 1fr 1fr; }
   .numbers div:nth-child(3) { border-left: 0; }
   .numbers div:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .split, .panels, .risk { grid-template-columns: minmax(0, 1fr); }
+  .split, .split.wide, .panels, .risk { grid-template-columns: minmax(0, 1fr); }
   .split .shot { justify-self: center; width: min(100%, 460px); }
+  .split.wide .shot { width: 100%; }
   .middle { margin-inline: 0; text-align: left; }
   footer .page { grid-template-columns: minmax(0, 1fr); }
   footer nav { justify-content: start; }
@@ -235,6 +266,8 @@ footer a:hover { color: var(--text); }
   .themes button { padding: 9px 13px; }
   .cards { grid-template-columns: minmax(0, 1fr); gap: 44px; }
   .frame { height: min(62vw, 330px); }
+  .which { grid-template-columns: minmax(0, 1fr); }
+  .which img { height: 130px; }
   .risk { padding: 30px 22px; }
   .timeline li { grid-template-columns: minmax(0, 1fr); }
   .timeline li > div { padding: 0 0 38px; border: 0; }
