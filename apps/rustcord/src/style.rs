@@ -1554,7 +1554,8 @@ mod tests {
 
     /// Arabic, Latin, Hebrew and digits in one line land where Chrome puts
     /// them (Discord web's message font, measured 2026-12-03: the left edge
-    /// of each character below).
+    /// of each character below, in gg sans: what the built-in font's Latin
+    /// words and spaces are wider or narrower by is allowed for).
     #[cfg(windows)]
     #[test]
     fn mixed_directions_match_chrome() {
@@ -1569,8 +1570,22 @@ mod tests {
             let i = text.chars().position(|x| x == c).unwrap();
             row.glyphs[i].pos.x
         };
-        for (c, chrome) in [('\u{61f}', 0.0), ('\u{645}', 122.7), ('\u{2014}', 132.6), ('H', 148.7), ('1', 187.3), ('\u{5e2}', 234.5), ('\u{5e9}', 267.4)] {
-            assert!((left(c) - chrome).abs() < 2.5, "{c:?} at {} (Chrome {chrome})", left(c));
+        let width = |word: &str| -> f32 { word.chars().map(|c| ctx.fonts(|f| f.glyph_width(&FontId::proportional(16.0), c))).sum() };
+        // (Each with the Latin word and spaces between it and the one before, and
+        // their width in gg sans.)
+        let mut wider = 0.0;
+        for (c, chrome, (before, gg_sans)) in [
+            ('\u{61f}', 0.0, ("", 0.0)),
+            ('\u{645}', 122.7, ("   ", 10.6)),
+            ('\u{2014}', 132.6, (" ", 3.5)),
+            ('H', 148.7, ("\u{2014} ", 16.1)),
+            ('1', 187.3, ("Hello ", 38.9)),
+            ('\u{5e2}', 234.5, ("123 ", 26.3)),
+            ('\u{5e9}', 267.4, (" ", 3.5)),
+        ] {
+            wider += width(before) - gg_sans;
+            let expected = chrome + wider;
+            assert!((left(c) - expected).abs() < 2.5, "{c:?} at {} (Chrome {expected})", left(c));
         }
     }
 }
