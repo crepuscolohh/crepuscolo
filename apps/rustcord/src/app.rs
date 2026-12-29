@@ -3652,6 +3652,14 @@ impl RustCord {
         }
         if let Some(token) = token {
             log::info!("login: got login {} from the login page", crate::accounts::token_tag(&token));
+            // The app goes on as the device that logged in.
+            let device = v.device();
+            let seen = match discord::device::shared().adopt(device) {
+                discord::device::Seen::Before => "the device it knew",
+                discord::device::Seen::New => "a new device",
+                discord::device::Seen::Unknown => "unknown (the page has no device cookies)",
+            };
+            log::info!("login: to Discord this PC is {seen}");
             self.retire_login_view();
             self.login_with_token(token);
         }

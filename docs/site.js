@@ -75,7 +75,7 @@ const IT = {
   'privacy.3': '<b>Nessuna telemetria.</b> Crepuscolo non ha un server suo e non chiama gli indirizzi di tracciamento di Discord. <a href="https://github.com/crepuscolohh/crepuscolo#privacy-and-security">Guarda a cosa si collega</a>.',
   'privacy.4': '<b>Compilato in pubblico.</b> GitHub compila e prova ogni file a partire dal codice pubblico.',
   'risk.title': 'Discord può sospenderti l’account per questo.',
-  'risk.1': 'È già successo. A dicembre 2026 un account usato con Crepuscolo è stato sospeso per attività sospetta. Poi è stato ripristinato, ma Discord rifiuta ancora i suoi accessi da Crepuscolo, e non sappiamo di preciso che cosa l’abbia causato.',
+  'risk.1': 'È già successo. A dicembre 2026 un account usato con Crepuscolo è stato sospeso per attività sospetta. Poi è stato ripristinato, ma Discord rifiuta ancora i suoi accessi da Crepuscolo. Poi un secondo account ha avuto lo stesso problema dopo l’accesso. Non sappiamo di preciso che cosa l’abbia causato.',
   'risk.2': 'Crepuscolo non è ufficiale e i client di terze parti violano i Termini di servizio di Discord. Non usarlo con un account che non puoi permetterti di perdere.',
   'risk.3': 'Per dare un’occhiata senza account, avvia la demo. Server e persone sono inventati, e non accede mai a Discord.',
   'news.title': 'Le novità.', 'news.all': 'Tutte le versioni', 'news.notes': 'Note di rilascio',

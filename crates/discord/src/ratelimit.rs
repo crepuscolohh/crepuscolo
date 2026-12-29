@@ -15,9 +15,11 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-/// Longest a single wait may be: a route that asks for more is tried again
-/// after this and told to wait again.
+/// Longest a request waits for its route. Where Discord asks for more, it
+/// isn't sent at all: the route stays shut for as long as Discord said.
 const MAX_WAIT: Duration = Duration::from_secs(60);
+/// Longest a route is remembered as shut, whatever an answer claims.
+const MAX_HOLD: Duration = Duration::from_secs(7 * 24 * 3600);
 
 /// What Discord last said about a route.
 struct Route {
@@ -75,15 +77,19 @@ fn reserve(route: &str, now: Instant) -> Duration {
 }
 
 /// Wait until `route` (and the API as a whole) may take another request, and
-/// count this one against it.
-pub async fn acquire(route: &str) {
+/// count this one against it. Longer than [`MAX_WAIT`]: how long, and nothing
+/// may be sent.
+pub async fn acquire(route: &str) -> Result<(), Duration> {
     loop {
         let delay = reserve(route, Instant::now());
         if delay.is_zero() {
-            return;
+            return Ok(());
+        }
+        if delay > MAX_WAIT + Duration::from_secs(1) {
+            return Err(delay);
         }
         log::info!("rate limit: holding {route} for {:.1}s", delay.as_secs_f64());
-        tokio::time::sleep(delay.min(MAX_WAIT)).await;
+        tokio::time::sleep(delay).await;
     }
 }
 
@@ -96,7 +102,7 @@ pub fn update(route: &str, headers: &HeaderMap) {
     if !remaining.is_finite() || !reset_after.is_finite() {
         return;
     }
-    let reset_at = Instant::now() + Duration::from_secs_f64(reset_after.clamp(0.0, MAX_WAIT.as_secs_f64()));
+    let reset_at = Instant::now() + Duration::from_secs_f64(reset_after.clamp(0.0, MAX_HOLD.as_secs_f64()));
     let mut routes = ROUTES.lock().unwrap();
     // Routes whose window is over say nothing any more: drop them now and
     // then, so the map doesn't keep one per channel ever opened.
@@ -111,7 +117,7 @@ pub fn update(route: &str, headers: &HeaderMap) {
 /// request) for `retry_after` seconds.
 pub fn limited(route: &str, retry_after: f64, global: bool) {
     let retry_after = if retry_after.is_finite() { retry_after } else { MAX_WAIT.as_secs_f64() };
-    let until = Instant::now() + Duration::from_secs_f64(retry_after.clamp(0.0, MAX_WAIT.as_secs_f64()) + 0.05);
+    let until = Instant::now() + Duration::from_secs_f64(retry_after.clamp(0.0, MAX_HOLD.as_secs_f64()) + 0.05);
     if global {
         let mut g = GLOBAL_UNTIL.lock().unwrap();
         *g = Some(g.map_or(until, |t| t.max(until)));
@@ -201,5 +207,24 @@ mod tests {
         assert!(reserve(route, now).is_zero());
         assert_eq!(reserve(route, now), Duration::from_secs(5));
         assert!(reserve(route, now + Duration::from_secs(6)).is_zero());
+    }
+
+    /// "Wait ten minutes" means ten minutes: what can't wait that long isn't
+    /// sent, rather than tried again every minute.
+    #[tokio::test]
+    async fn a_long_wait_is_kept_in_full() {
+        let route = "POST/test/long";
+        limited(route, 600.0, false);
+        assert!(acquire(route).await.is_err_and(|wait| wait > Duration::from_secs(590)));
+        assert!(!reserve(route, Instant::now() + Duration::from_secs(590)).is_zero());
+        assert!(reserve(route, Instant::now() + Duration::from_secs(601)).is_zero());
+        // The same when the headers of an answer say so.
+        let mut headers = HeaderMap::new();
+        headers.insert("x-ratelimit-remaining", "0".parse().unwrap());
+        headers.insert("x-ratelimit-reset-after", "600".parse().unwrap());
+        update("PATCH/test/long", &headers);
+        assert!(acquire("PATCH/test/long").await.is_err());
+        // Another route goes on as before.
+        assert!(acquire("GET/test/long").await.is_ok());
     }
 }

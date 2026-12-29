@@ -16,12 +16,40 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const API: &str = "https://api.spotify.com/v1";
+const REFUSED: &str = "Spotify didn't accept the token. Reconnect Spotify in Settings → Connections.";
 /// A cached token is used this long (Spotify's last an hour).
 const TOKEN_FOR: Duration = Duration::from_secs(45 * 60);
 
+/// A token Spotify refuses this soon after it came didn't run out: another one
+/// would be refused too (the connection is broken), so none is asked for
+/// [`REFUSED_FOR`]. Your status looks every five seconds, and would otherwise
+/// ask Discord for a new one each time.
+const RAN_OUT_AFTER: Duration = Duration::from_secs(10 * 60);
+const REFUSED_FOR: Duration = Duration::from_secs(10 * 60);
+
 /// Your Spotify account ID and Discord's token for it, and when it came.
 #[derive(Default)]
-pub(crate) struct TokenCache(Mutex<Option<(String, String, Instant)>>);
+pub(crate) struct TokenCache(Mutex<Cached>);
+
+#[derive(Default)]
+struct Cached {
+    token: Option<(String, String, Instant)>,
+    /// No new token before this.
+    shut_until: Option<Instant>,
+}
+
+impl Cached {
+    /// Spotify answered 401 to the token.
+    fn refused(&mut self, now: Instant) {
+        if self.token.take().is_some_and(|(_, _, came)| now.saturating_duration_since(came) < RAN_OUT_AFTER) {
+            self.shut_until = Some(now + REFUSED_FOR);
+        }
+    }
+
+    fn shut(&self, now: Instant) -> bool {
+        self.shut_until.is_some_and(|t| now < t)
+    }
+}
 
 /// Something to tell your Spotify to do.
 #[derive(Clone, Debug, PartialEq)]
@@ -130,9 +158,11 @@ impl Command {
 impl Http {
     /// Your Spotify account ID and Discord's token for it (cached).
     async fn spotify_token(&self) -> Result<(String, String)> {
-        if let Some((id, token, at)) = self.spotify.0.lock().ok().and_then(|c| c.clone()) {
-            if at.elapsed() < TOKEN_FOR {
-                return Ok((id, token));
+        if let Ok(c) = self.spotify.0.lock() {
+            match &c.token {
+                Some((id, token, at)) if at.elapsed() < TOKEN_FOR => return Ok((id.clone(), token.clone())),
+                _ if c.shut(Instant::now()) => return Err(anyhow!(REFUSED)),
+                _ => {}
             }
         }
         let conns = self.request(Method::GET, "/users/@me/connections", None).await?;
@@ -148,14 +178,22 @@ impl Http {
         .or_else(|| spotify["access_token"].as_str().map(String::from))
         .ok_or_else(|| anyhow!("Discord didn't give a Spotify token. Reconnect Spotify in Settings → Connections."))?;
         if let Ok(mut c) = self.spotify.0.lock() {
-            *c = Some((id.clone(), token.clone(), Instant::now()));
+            c.token = Some((id.clone(), token.clone(), Instant::now()));
         }
         Ok((id, token))
     }
 
-    fn forget_spotify_token(&self) {
+    /// Spotify answered 401 to the token.
+    fn spotify_refused(&self) {
         if let Ok(mut c) = self.spotify.0.lock() {
-            *c = None;
+            c.refused(Instant::now());
+        }
+    }
+
+    /// Discord says an account was linked, unlinked or changed: ask afresh.
+    pub fn spotify_connection_changed(&self) {
+        if let Ok(mut c) = self.spotify.0.lock() {
+            *c = Cached::default();
         }
     }
 
@@ -181,14 +219,14 @@ impl Http {
             let status = resp.status().as_u16();
             if status == 401 && attempt == 0 {
                 reqlog::record_media(method.as_str(), url, sent, Some(401), 0, Some("token ran out; getting a new one".into()));
-                self.forget_spotify_token();
+                self.spotify_refused();
                 continue;
             }
             let text = resp.text().await.unwrap_or_default();
             reqlog::record_media(method.as_str(), url, sent, Some(status), text.len() as u64, None);
             return Ok((status, serde_json::from_str(&text).ok()));
         }
-        Err(anyhow!("Spotify didn't accept the token. Reconnect Spotify in Settings → Connections."))
+        Err(anyhow!(REFUSED))
     }
 
     /// Listen Along, the way Discord does it: play `track` from `position_ms`
@@ -228,7 +266,7 @@ impl Http {
             200 => Ok(resp.json::<Value>().await.ok()),
             202 | 204 => Ok(None),
             401 => {
-                self.forget_spotify_token();
+                self.spotify_refused();
                 Err(anyhow!("401"))
             }
             s => Err(anyhow!("{s}")),
@@ -335,6 +373,32 @@ fn playlists_from(v: &Value) -> Vec<(Playlist, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_token_that_is_refused_is_not_replaced_at_once() {
+        let start = Instant::now();
+        let mut c = Cached { token: Some(("me".into(), "tok".into(), start)), shut_until: None };
+        c.refused(start + Duration::from_secs(5));
+        assert!(c.token.is_none() && c.shut(start + Duration::from_secs(10)));
+        assert!(!c.shut(start + REFUSED_FOR + Duration::from_secs(6)));
+        // One that ran out is replaced straight away.
+        let mut c = Cached { token: Some(("me".into(), "tok".into(), start)), shut_until: None };
+        c.refused(start + Duration::from_secs(3600));
+        assert!(!c.shut(start + Duration::from_secs(3601)));
+    }
+
+    /// A broken connection costs a handful of requests, not three every time
+    /// your status is looked at.
+    #[tokio::test]
+    async fn a_broken_connection_is_left_alone() {
+        let http = Http::new(Some("tok".into()));
+        http.spotify.0.lock().unwrap().token = Some(("me".into(), "tok".into(), Instant::now()));
+        http.spotify_refused();
+        // (Without a request: there is no Discord to answer in a test.)
+        assert_eq!(http.spotify_token().await.unwrap_err().to_string(), REFUSED);
+        http.spotify_connection_changed();
+        assert!(!http.spotify.0.lock().unwrap().shut(Instant::now()));
+    }
 
     #[test]
     fn reads_spotifys_player_answer() {

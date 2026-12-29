@@ -1620,6 +1620,7 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "bytes",
+ "cookie",
  "flate2",
  "futures-util",
  "log",

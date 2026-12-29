@@ -12,6 +12,8 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 log = "0.4"
 rand = "0.8"
 reqwest = { version = "0.12", features = ["json", "multipart", "stream"] }
+# Reading Set-Cookie (src/device.rs), at the version wry already uses.
+cookie = "0.18"
 # Upload bodies read from disk while they are sent.
 bytes = "1.9"
 serde = { version = "1", features = ["derive"] }

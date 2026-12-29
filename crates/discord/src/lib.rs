@@ -2,6 +2,7 @@
 //! client and a resumable gateway connection.
 
 pub mod commerce;
+pub mod device;
 pub mod fingerprint;
 pub mod gateway;
 pub mod guard;

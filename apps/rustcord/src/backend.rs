@@ -742,6 +742,9 @@ fn load_client_identity() {
         Err(e) => log::info!("identity: no WebView2 version ({e}); using the built-in Chrome version"),
     }
     voice::set_user_agent(discord::fingerprint::user_agent());
+    if let Some(f) = crate::accounts::device_file() {
+        discord::device::shared().keep_in(f);
+    }
 
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let saved = client_build_file().and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
@@ -978,6 +981,7 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                                 if let Ok(mut c) = spotify_login.lock() {
                                     *c = None;
                                 }
+                                http2.spotify_connection_changed();
                             }
                             if name == "READY" {
                                 let sent = sent.lock().map(|s| s.clone()).unwrap_or_default();

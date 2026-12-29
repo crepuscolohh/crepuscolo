@@ -26,8 +26,13 @@ pub fn prefer_x11() {
         // Remember that the host session is Wayland so Go Live screen sharing uses the XDG Portal.
         std::env::set_var("CREPUSCOLO_SESSION_WAYLAND", "1");
         std::env::remove_var("WAYLAND_DISPLAY");
-        std::env::set_var("GDK_BACKEND", "x11");
         FORCED_X11.store(true, Ordering::Relaxed);
+    }
+    // Said to GTK in any case: without WAYLAND_DISPLAY it still finds a
+    // Wayland session by its usual name, and the login page, opened in an X11
+    // window, then took Crepuscolo down with it.
+    if std::env::var_os("DISPLAY").is_some() {
+        std::env::set_var("GDK_BACKEND", "x11");
     }
 }
 

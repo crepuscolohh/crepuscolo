@@ -57,6 +57,8 @@ pub struct Http {
     base: std::sync::Arc<str>,
     /// What is known of the login, shared by every copy of this client.
     login: std::sync::Arc<LoginState>,
+    /// The cookies Discord gave this PC (see [`crate::device`]).
+    device: std::sync::Arc<crate::device::Cookies>,
     /// Discord's token for your Spotify connection, kept a while (see `spotify`).
     pub(crate) spotify: std::sync::Arc<crate::spotify::TokenCache>,
 }
@@ -301,9 +303,27 @@ async fn rate_limited(route: &str, resp: reqwest::Response) -> String {
     format!("rate limited{}: retry in {secs:.1} s", if global { " (everything)" } else { "" })
 }
 
+/// The error of a request that isn't sent, because Discord wants its route
+/// left alone for longer than anyone would wait for an answer.
+fn asked_to_wait(route: &str, wait: Duration) -> anyhow::Error {
+    log::info!("rate limit: {route} not sent; Discord wants none for another {} s", wait.as_secs());
+    let wait = match wait.as_secs() {
+        s @ 0..120 => format!("{s} seconds"),
+        s @ 120..7200 => format!("{} minutes", s.div_ceil(60)),
+        s => format!("{} hours", s.div_ceil(3600)),
+    };
+    anyhow!("Discord asked to wait {wait} before doing this again")
+}
+
+/// A write without a body, which says so: HTTP asks for `Content-Length: 0`
+/// there (RFC 9110, 8.6), and an empty body alone sends no such line.
+fn empty(req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    req.header(reqwest::header::CONTENT_LENGTH, "0")
+}
+
 /// Send `req` and read its answer, noting both in the Request Log. A 429
 /// holds the route and gives `None`: send it again.
-async fn answer(req: reqwest::RequestBuilder, route: &str, trace: &mut Option<Sent>) -> Result<Option<(StatusCode, String)>> {
+async fn answer(req: reqwest::RequestBuilder, device: &crate::device::Cookies, route: &str, trace: &mut Option<Sent>) -> Result<Option<(StatusCode, String)>> {
     let resp = match req.send().await {
         Ok(r) => r,
         Err(e) => {
@@ -314,6 +334,7 @@ async fn answer(req: reqwest::RequestBuilder, route: &str, trace: &mut Option<Se
     };
     let status = resp.status();
     ratelimit::update(route, resp.headers());
+    device.note(resp.headers());
     if status == StatusCode::TOO_MANY_REQUESTS {
         let wait = rate_limited(route, resp).await;
         Sent::done(trace, Some(429), 0, Some(wait));
@@ -430,6 +451,7 @@ impl Http {
             token: std::sync::Arc::new(std::sync::RwLock::new(token)),
             base: API_BASE.into(),
             login: Default::default(),
+            device: crate::device::shared(),
             spotify: Default::default(),
         }
     }
@@ -529,6 +551,14 @@ impl Http {
         self.token.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
+    /// `req`, one of `client`'s, with the cookies Discord gave this PC.
+    fn with_cookies(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        match self.device.header() {
+            Some(cookies) => req.header(reqwest::header::COOKIE, cookies),
+            None => req,
+        }
+    }
+
     /// Client for non-Discord requests (themes, CDN files). Sends no token
     /// and none of the Discord headers: the only client that may be pointed
     /// at an address that came from someone else.
@@ -556,11 +586,11 @@ impl Http {
         guard::note(&method, path, body.as_ref());
         for attempt in 0..5 {
             let waiting = Instant::now();
-            ratelimit::acquire(&route).await;
+            ratelimit::acquire(&route).await.map_err(|wait| asked_to_wait(&route, wait))?;
             let (token, live) = self.authorization()?;
             let mut trace = Sent::start(&method, path, held + waiting.elapsed());
             held = Duration::ZERO;
-            let mut req = self.client.request(method.clone(), &url);
+            let mut req = self.with_cookies(self.client.request(method.clone(), &url));
             if let Some(token) = &token {
                 req = req.header("Authorization", token);
             }
@@ -573,8 +603,7 @@ impl Http {
             if let Some(body) = &body {
                 req = req.json(body);
             } else if method == Method::PUT || method == Method::POST {
-                // Discord wants an explicit Content-Length: 0 on bodyless writes.
-                req = req.body(Vec::<u8>::new());
+                req = empty(req);
             }
             let resp = match req.send().await {
                 Ok(r) => r,
@@ -594,6 +623,7 @@ impl Http {
             };
             let status = resp.status();
             ratelimit::update(&route, resp.headers());
+            self.device.note(resp.headers());
 
             if status == StatusCode::TOO_MANY_REQUESTS {
                 let wait = rate_limited(&route, resp).await;
@@ -651,7 +681,7 @@ impl Http {
         self.until_ready().await;
         for _ in 0..3 {
             let waiting = Instant::now();
-            ratelimit::acquire(&route).await;
+            ratelimit::acquire(&route).await.map_err(|wait| asked_to_wait(&route, wait))?;
             let (token, live) = self.authorization()?;
             let mut trace = Sent::start(&Method::POST, path, waiting.elapsed());
             let mut form = Form::new();
@@ -660,11 +690,11 @@ impl Http {
             }
             let (name, bytes, mime) = &file;
             form = form.part("file", Part::bytes(bytes.clone()).file_name(name.clone()).mime_str(mime)?);
-            let mut req = self.client.post(&url).multipart(form).timeout(Duration::from_secs(120));
+            let mut req = self.with_cookies(self.client.post(&url).multipart(form).timeout(Duration::from_secs(120)));
             if let Some(token) = &token {
                 req = req.header("Authorization", token);
             }
-            let (status, text) = match answer(req, &route, &mut trace).await? {
+            let (status, text) = match answer(req, &self.device, &route, &mut trace).await? {
                 Some(answer) => answer,
                 None => continue,
             };
@@ -687,9 +717,13 @@ impl Http {
     /// One request, no retries, answered whatever the status: (status, body).
     /// For account changes, where a 401 can be "verify it's you first".
     pub async fn request_raw(&self, method: Method, path: &str, body: Option<Value>, extra: &[(&str, String)]) -> Result<(u16, Value)> {
+        let waiting = Instant::now();
         self.until_ready().await;
+        let route = ratelimit::route_key(&method, path);
+        guard::note(&method, path, body.as_ref());
+        ratelimit::acquire(&route).await.map_err(|wait| asked_to_wait(&route, wait))?;
         let (token, live) = self.authorization()?;
-        let mut req = self.client.request(method.clone(), format!("{}{path}", self.base));
+        let mut req = self.with_cookies(self.client.request(method.clone(), format!("{}{path}", self.base)));
         if let Some(token) = &token {
             req = req.header("Authorization", token);
         }
@@ -702,12 +736,10 @@ impl Http {
         if let Some(body) = &body {
             req = req.json(body);
         } else if method == Method::PUT || method == Method::POST {
-            req = req.body(Vec::<u8>::new());
+            req = empty(req);
         }
-        let route = ratelimit::route_key(&method, path);
-        guard::note(&method, path, body.as_ref());
-        let mut trace = Sent::start(&method, path, Duration::ZERO);
-        match answer(req, &route, &mut trace).await? {
+        let mut trace = Sent::start(&method, path, waiting.elapsed());
+        match answer(req, &self.device, &route, &mut trace).await? {
             Some((status, text)) => {
                 let body: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
                 self.note_refusal(status, body["code"].as_u64(), token.as_deref(), live);
@@ -1441,6 +1473,48 @@ mod tests {
         assert!(copy.upload_form("/e", &[], ("f".into(), vec![1], "image/png".into())).await.is_err());
         assert!(copy.logout().await.is_ok());
         assert_eq!((asked.load(SeqCst), told.load(SeqCst)), (1, 1), "something was still sent, or it was told twice");
+    }
+
+    /// Every kind of request sends back the cookies Discord's answers set,
+    /// and a write without a body still says it is empty.
+    #[tokio::test]
+    async fn requests_carry_discords_cookies() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base: std::sync::Arc<str> = format!("http://{}", listener.local_addr().unwrap()).into();
+        let (tx, mut heads) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((mut tcp, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let n = tcp.read(&mut buf).await.unwrap_or(0);
+                let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_lowercase());
+                let _ = tcp.write_all(b"HTTP/1.1 200 X\r\nset-cookie: __dcfduid=aa1; Max-Age=60; Path=/\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}").await;
+            }
+        });
+        let http = Http { base, device: Default::default(), ..Http::new(Some("tok".into())) };
+        http.request(Method::GET, "/a", None).await.unwrap();
+        http.request(Method::POST, "/b", None).await.unwrap();
+        http.clone().request_raw(Method::PATCH, "/c", Some(json!({})), &[]).await.unwrap();
+        http.upload_form("/d", &[], ("f".into(), vec![1], "image/png".into())).await.unwrap();
+        assert!(!heads.recv().await.unwrap().contains("cookie:"));
+        let post = heads.recv().await.unwrap();
+        assert!(post.contains("content-length: 0\r\n"), "{post}");
+        assert!(post.contains("\r\ncookie: __dcfduid=aa1\r\n"), "{post}");
+        for _ in 0..2 {
+            assert!(heads.recv().await.unwrap().contains("\r\ncookie: __dcfduid=aa1\r\n"));
+        }
+    }
+
+    /// Told to stay away for ten minutes, no kind of request goes there again.
+    #[tokio::test]
+    async fn a_long_slow_down_is_obeyed() {
+        let (base, asked) = api((429, r#"{"message":"You are being rate limited.","retry_after":600,"global":false}"#)).await;
+        let http = Http { base, device: Default::default(), ..Http::new(Some("tok".into())) };
+        let e = http.request(Method::POST, "/slow-down-test", None).await.unwrap_err();
+        assert_eq!(e.to_string(), "Discord asked to wait 10 minutes before doing this again");
+        assert!(http.request_raw(Method::POST, "/slow-down-test", None, &[]).await.is_err());
+        assert!(http.upload_form("/slow-down-test", &[], ("f".into(), vec![1], "image/png".into())).await.is_err());
+        assert_eq!(asked.load(SeqCst), 1);
     }
 
     /// A 401 that isn't about the login in use leaves it alone.

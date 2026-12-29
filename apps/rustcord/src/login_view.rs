@@ -5,13 +5,19 @@
 //! The page is incognito (nothing persists), navigation is locked to
 //! discord.com and hCaptcha, links that lead elsewhere open in the browser,
 //! downloads are refused, and the token only comes back over IPC messages
-//! carrying a random per-session prefix.
+//! carrying a random per-session prefix. The two cookies by which Discord
+//! knows this PC are the exception: the page starts with the app's and leaves
+//! it those it was given (see `discord::device`), so that the login is made
+//! and used by one device.
 
+use discord::device::DeviceCookie;
 use eframe::egui;
 use std::sync::mpsc::{sync_channel, Receiver};
 use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::raw_window_handle::HasWindowHandle;
-use wry::{WebView, WebViewBuilder};
+use wry::{cookie, WebView, WebViewBuilder};
+
+const LOGIN: &str = "https://discord.com/login";
 
 pub struct LoginView {
     view: WebView,
@@ -56,6 +62,21 @@ fn bounds(rect: egui::Rect, pixels_per_point: f32) -> wry::Rect {
     }
 }
 
+/// A device cookie as Discord sets it on the page.
+fn for_page(c: &DeviceCookie) -> cookie::Cookie<'static> {
+    let mut page = cookie::Cookie::build((c.name.clone(), c.value.clone())).domain("discord.com").path("/").secure(true).http_only(true).same_site(cookie::SameSite::Lax);
+    if let Ok(at) = cookie::time::OffsetDateTime::from_unix_timestamp(c.until as i64) {
+        page = page.expires(at);
+    }
+    page.build()
+}
+
+/// One of the page's cookies, if it names the device.
+fn from_page(c: &cookie::Cookie<'_>) -> Option<DeviceCookie> {
+    let until = c.expires_datetime()?.unix_timestamp().try_into().ok()?;
+    discord::device::DEVICE.contains(&c.name()).then(|| DeviceCookie { name: c.name().to_owned(), value: c.value().to_owned(), until })
+}
+
 impl LoginView {
     /// `background` shows until the page draws (no white flash). Anything the
     /// page sends wakes `ctx`, so a login is picked up at once.
@@ -70,8 +91,10 @@ impl LoginView {
         let script = include_str!("login-handoff.js").replace("__RUSTCORD_LOGIN_CAPABILITY__", &capability);
         let nav_link = send_link.clone();
         let (nav_ctx, popup_ctx, ipc_ctx) = (ctx.clone(), ctx.clone(), ctx.clone());
+        // Cookies can only be given to a page that exists: an empty one first.
+        let known = discord::device::shared().device();
         let view = WebViewBuilder::new()
-            .with_url("https://discord.com/login")
+            .with_url(if known.is_empty() { LOGIN } else { "about:blank" })
             .with_user_agent(discord::fingerprint::user_agent())
             .with_incognito(true)
             .with_devtools(false)
@@ -121,7 +144,28 @@ impl LoginView {
             .with_bounds(bounds(rect, pixels_per_point))
             .build_as_child(parent)
             .map_err(|e| format!("Couldn't open Discord's login page: {e}"))?;
+        if !known.is_empty() {
+            for c in &known {
+                if let Err(e) = view.set_cookie(&for_page(c)) {
+                    log::warn!("login page: couldn't pass on {} ({e})", c.name);
+                }
+            }
+            view.load_url(LOGIN).map_err(|e| format!("Couldn't open Discord's login page: {e}"))?;
+        }
         Ok(Self { view, tokens, notes, links })
+    }
+
+    /// The cookies by which Discord knows the device this page is on. (Not
+    /// from one of the page's own handlers: the answer comes over the same
+    /// message loop.)
+    pub fn device(&self) -> Vec<DeviceCookie> {
+        match self.view.cookies_for_url(LOGIN) {
+            Ok(cookies) => cookies.iter().filter_map(from_page).collect(),
+            Err(e) => {
+                log::warn!("login page: couldn't read its cookies ({e})");
+                Vec::new()
+            }
+        }
     }
 
     /// Hide the page and empty it, so Discord's app doesn't go on loading
@@ -159,6 +203,18 @@ mod tests {
         assert_eq!(short("https://example.com/cb?code=secret&state=x#token=abc"), "https://example.com/cb");
         assert_eq!(short("not a url?token=abc"), "not a url");
         assert!(short(&format!("https://example.com/{}", "a".repeat(500))).len() <= 120);
+    }
+
+    /// Only what names the device goes from the page to the app.
+    #[test]
+    fn the_device_cookies_cross_over_and_nothing_else() {
+        let c = DeviceCookie { name: "__dcfduid".into(), value: "aa1".into(), until: 1_987_654_321 };
+        let page = for_page(&c);
+        assert_eq!((page.domain(), page.path(), page.secure(), page.http_only()), (Some("discord.com"), Some("/"), Some(true), Some(true)));
+        assert_eq!(from_page(&page), Some(c.clone()));
+        for other in ["cf_clearance", "__cf_bm", "_cfuvid", "locale"] {
+            assert_eq!(from_page(&for_page(&DeviceCookie { name: other.into(), ..c.clone() })), None, "{other}");
+        }
     }
 
     #[test]

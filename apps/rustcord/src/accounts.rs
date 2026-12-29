@@ -49,6 +49,11 @@ pub fn config_dir() -> Option<PathBuf> {
     directories::ProjectDirs::from("dev", "Crepuscolo", "Crepuscolo").map(|d| d.config_dir().to_path_buf())
 }
 
+/// Where the cookies by which Discord knows this PC are kept between runs.
+pub fn device_file() -> Option<PathBuf> {
+    config_dir().map(|d| d.join("device.json"))
+}
+
 /// The account's own config folder (its place in the app, its last status).
 pub fn config_folder(id: Id) -> Option<PathBuf> {
     config_dir().map(|d| d.join("accounts").join(id.to_string()))
@@ -60,6 +65,10 @@ pub fn config_folder(id: Id) -> Option<PathBuf> {
 /// are still deleted from this PC.
 pub fn log_out_all() {
     let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return };
+    let device = device_file();
+    if let Some(f) = &device {
+        discord::device::shared().keep_in(f.clone());
+    }
     let mut saved = Saved::load();
     for (id, token) in saved.all_logins() {
         let http = discord::Http::new(Some(token));
@@ -72,6 +81,9 @@ pub fn log_out_all() {
                 }
             }
         }
+    }
+    if let Some(f) = device {
+        let _ = std::fs::remove_file(f);
     }
 }
 

@@ -3838,13 +3838,7 @@ impl RustCord {
         let candidates: Vec<Id> =
             self.store.guild_order.iter().copied().filter(|g| self.store.guilds.get(g).is_some_and(|gs| gs.guild.features.as_ref().is_some_and(|f| f.iter().any(|f| f == "GUILD_TAGS")))).collect();
         // Each server's tag text and badge come from its guild profile.
-        for g in &candidates {
-            let asked = egui::Id::new(("tag_picker_asked", g.0));
-            if !self.guild_profiles.contains_key(g) && !ctx.data(|d| d.get_temp::<bool>(asked).unwrap_or(false)) {
-                ctx.data_mut(|d| d.insert_temp(asked, true));
-                self.backend.send(crate::backend::Command::FetchGuildProfile(*g));
-            }
-        }
+        let mut in_view: Vec<Id> = Vec::new();
         let mut pick: Option<Option<Id>> = None;
         let area = egui::Area::new(egui::Id::new("tag_picker")).order(Order::Tooltip).fixed_pos(at).constrain(true).show(ctx, |ui| {
             Frame::none().fill(t.bg_floating).rounding(crate::style::MENU_ROUND).stroke(Stroke::new(1.0_f32, t.border_subtle)).shadow(shadow()).inner_margin(6.0).show(ui, |ui| {
@@ -3870,6 +3864,9 @@ impl RustCord {
                             continue;
                         }
                         let (r, resp) = row(ui, current == Some(*g));
+                        if ui.is_rect_visible(r) {
+                            in_view.push(*g);
+                        }
                         let icon_rect = Rect::from_center_size(r.left_center() + vec2(18.0, 0.0), vec2(24.0, 24.0));
                         match gs.guild.icon_url(48) {
                             Some(u) => egui::Image::new(u).rounding(7.0).paint_at(ui, icon_rect),
@@ -3909,6 +3906,13 @@ impl RustCord {
                 });
             });
         });
+        // One server at a time, as its row comes into view.
+        let waiting_id = egui::Id::new("tag_picker_waiting");
+        let waiting: Option<Id> = ctx.data(|d| d.get_temp(waiting_id));
+        if let Some(g) = next_lookup(&in_view, waiting, |g| self.guild_profiles.contains_key(&g)) {
+            ctx.data_mut(|d| d.insert_temp(waiting_id, g));
+            self.backend.send(crate::backend::Command::FetchGuildProfile(g));
+        }
         if let Some(choice) = pick {
             self.tag_picker = None;
             self.set_server_tag(choice);
@@ -4244,9 +4248,30 @@ impl RustCord {
     }
 }
 
+/// The next of `in_view` to ask Discord about: none while the last one asked
+/// for (`waiting`) hasn't been answered.
+fn next_lookup(in_view: &[Id], waiting: Option<Id>, answered: impl Fn(Id) -> bool) -> Option<Id> {
+    if waiting.is_some_and(|g| !answered(g)) {
+        return None;
+    }
+    in_view.iter().copied().find(|g| !answered(*g))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Opening the server tag list doesn't ask about every server at once.
+    #[test]
+    fn server_tags_are_looked_up_one_at_a_time() {
+        let servers = [Id(1), Id(2), Id(3)];
+        assert_eq!(next_lookup(&servers, None, |_| false), Some(Id(1)));
+        assert_eq!(next_lookup(&servers, Some(Id(1)), |_| false), None);
+        assert_eq!(next_lookup(&servers, Some(Id(1)), |g| g == Id(1)), Some(Id(2)));
+        // One that was in view and isn't any more is still waited for.
+        assert_eq!(next_lookup(&servers[1..], Some(Id(1)), |_| false), None);
+        assert_eq!(next_lookup(&servers, Some(Id(3)), |_| true), None);
+    }
 
     #[test]
     fn status_replies_quote_like_discord() {

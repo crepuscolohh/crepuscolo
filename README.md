@@ -21,7 +21,8 @@ No Electron and no browser engine: one small program that looks and works like D
 > [!WARNING]
 > **Discord can suspend accounts that use Crepuscolo. It has already happened:** in December 2026 an
 > account used with it was suspended for suspicious activity. It was later restored, but Discord still
-> refuses its logins from Crepuscolo. We don't know exactly what triggered it.
+> refuses its logins from Crepuscolo. A second account then had the same problem after logging in. We
+> don't know exactly what triggered it.
 >
 > Crepuscolo is unofficial, not made or endorsed by Discord, and third-party clients are against Discord's
 > Terms of Service. Don't use it with an account you can't afford to lose.
@@ -208,6 +209,8 @@ the program down.
 - **You log in on Discord's own page**, shown in an embedded browser (WebKitGTK on Linux, WebView2 on Windows) that
   closes as soon as you're in. Crepuscolo keeps the session token in your desktop's keyring or in Windows Credential
   Manager and sends it only to Discord. Before that page opens, it tells you what can happen to your account.
+- **Discord's device cookies stay on your PC**, in `device.json` in the settings folder: with them Discord recognises
+  the same PC at the next start or login. They can't log anyone in, and they're sent only to Discord.
 - **No telemetry.** Crepuscolo has no server of its own and doesn't call Discord's tracking endpoints.
 - **It presents itself to Discord as Discord's web client** and paces its requests like it, because clients that stand
   out risk being flagged by the anti-spam.
@@ -271,7 +274,7 @@ then makes `dist\CrepuscoloSetup-<version>.exe`.
 ## FAQ
 
 **Can I get banned for using it?** Any third-party client is against Discord's Terms of Service, and it has
-already happened: see the warning at the top of this page.
+already happened more than once: see the warning at the top of this page.
 Crepuscolo behaves as much like Discord's web client as it can, but nobody can promise you anything.
 
 **Is there a macOS version?** No. RustCord has one.
