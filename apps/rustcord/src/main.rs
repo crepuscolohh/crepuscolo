@@ -32,6 +32,7 @@ mod embed_view;
 mod video_player;
 mod net_images;
 mod lottie;
+mod paced;
 mod palette;
 mod shortcodes;
 #[cfg(target_os = "linux")]

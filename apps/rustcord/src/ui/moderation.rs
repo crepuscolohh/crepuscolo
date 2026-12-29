@@ -862,14 +862,13 @@ impl RustCord {
         }
     }
 
-    /// Block `user`, or unblock them.
+    /// Block `user`, or unblock them: in turn with your other friend-list changes.
     pub(crate) fn set_blocked(&mut self, user: Id, on: bool) {
-        let path = format!("/users/@me/relationships/{user}");
-        if on {
-            self.mod_send(Op::Quiet("block them"), Method::PUT, path, Some(json!({ "type": 2 })), "");
-        } else {
-            self.mod_send(Op::Quiet("unblock them"), Method::DELETE, path, None, "");
-        }
+        self.moderation.seq += 1;
+        let tag = format!("mod:{}", self.moderation.seq);
+        self.backend.send(crate::backend::Command::Block { tag: tag.clone(), user, on });
+        self.moderation.pending.push((tag, Op::Quiet(if on { "block them" } else { "unblock them" })));
+        self.risky = Some((std::time::Instant::now(), super::login::Risky::Block));
     }
 
     /// Carry out a menu row.

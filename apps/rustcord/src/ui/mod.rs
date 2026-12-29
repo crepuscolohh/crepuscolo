@@ -19,7 +19,7 @@ pub mod friend_nickname;
 pub mod guild_pages;
 pub mod boosts;
 pub mod interactions;
-mod login;
+pub(crate) mod login;
 mod members;
 mod mentions;
 pub mod message_actions;
@@ -739,6 +739,12 @@ pub static COMPACT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 pub static COMPACT_AVATARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Accessibility → UI Density: 0 compact, 1 default, 2 spacious.
 pub static DENSITY: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+
+/// `resp` is being pressed this frame: a click is on its way, so what it opens
+/// can be fetched already. (Not a touch, which may be the start of a scroll.)
+pub fn pressed(resp: &egui::Response) -> bool {
+    resp.is_pointer_button_down_on() && resp.ctx.input(|i| i.pointer.primary_pressed() && !i.any_touches())
+}
 
 /// A list row's height (channels, DMs, members) at the chosen UI Density.
 pub fn dense(h: f32) -> f32 {

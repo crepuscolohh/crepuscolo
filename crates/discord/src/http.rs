@@ -5,6 +5,7 @@ use crate::{guard, ratelimit, reqlog};
 use anyhow::{anyhow, Result};
 use reqwest::{Client, Method, StatusCode};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::time::{Duration, Instant};
 
 /// The API version Discord's web client speaks (`GLOBAL_ENV.API_VERSION`).
@@ -52,8 +53,39 @@ pub struct Http {
     /// replaces it (READY's `auth_token`), the copies that tasks already hold
     /// send the new one too, never the one Discord has just retired.
     token: std::sync::Arc<std::sync::RwLock<Option<String>>>,
+    /// Where the API is ([`API_BASE`]; the tests have one on this computer).
+    base: std::sync::Arc<str>,
+    /// What is known of the login, shared by every copy of this client.
+    login: std::sync::Arc<LoginState>,
     /// Discord's token for your Spotify connection, kept a while (see `spotify`).
     pub(crate) spotify: std::sync::Arc<crate::spotify::TokenCache>,
+}
+
+/// What a client knows of its login (see [`Http::for_session`] and
+/// [`Http::login_refused`]).
+#[derive(Default)]
+struct LoginState {
+    /// Requests wait for the session's READY.
+    waiting: AtomicBool,
+    /// It came, or isn't waited for any more.
+    ready: tokio::sync::Notify,
+    /// The gateway session is up: any new login token Discord had for it has
+    /// been taken by then.
+    live: AtomicBool,
+    /// Discord refused the login: nothing more is sent with it.
+    refused: AtomicBool,
+    /// Told once, when a request finds that out.
+    on_refused: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>,
+}
+
+/// How long a new session's requests wait for the gateway's READY.
+const READY_WITHIN: Duration = Duration::from_secs(10);
+
+/// Discord's answer to a login it no longer takes: 401 with error code 0
+/// (`{"message": "401: Unauthorized", "code": 0}`). Other 401s ask for
+/// something first (a 2FA code: 60003) and leave the login as it is.
+fn is_dead_login(status: StatusCode, code: Option<u64>) -> bool {
+    status == StatusCode::UNAUTHORIZED && code == Some(0)
 }
 
 /// Percent-encode a query-string value.
@@ -392,7 +424,99 @@ impl Http {
             .redirect(https_only_redirects())
             .build()
             .expect("failed to build HTTP client");
-        Self { client, plain, token: std::sync::Arc::new(std::sync::RwLock::new(token)), spotify: Default::default() }
+        Self {
+            client,
+            plain,
+            token: std::sync::Arc::new(std::sync::RwLock::new(token)),
+            base: API_BASE.into(),
+            login: Default::default(),
+            spotify: Default::default(),
+        }
+    }
+
+    /// The client of a session whose gateway is about to connect: its requests
+    /// wait for READY. Before it Discord hasn't taken the login yet, and READY
+    /// may bring the token that replaces it, so a request made sooner (the
+    /// chat that was open last time shows at once) would only be refused. A
+    /// gateway that can't be reached holds them for [`READY_WITHIN`] at most.
+    pub fn for_session(token: String) -> Self {
+        let http = Self::new(Some(token));
+        http.login.waiting.store(true, SeqCst);
+        http
+    }
+
+    /// Wait for READY, where that is wanted.
+    async fn until_ready(&self) {
+        if !self.login.waiting.load(SeqCst) {
+            return;
+        }
+        let ready = self.login.ready.notified();
+        tokio::pin!(ready);
+        // (Listening before the second look: a READY in between isn't missed.)
+        ready.as_mut().enable();
+        if self.login.waiting.load(SeqCst) && tokio::time::timeout(READY_WITHIN, ready).await.is_err() {
+            log::info!("http: no READY within {} s; requests go out without it", READY_WITHIN.as_secs());
+            self.stop_waiting();
+        }
+    }
+
+    /// Requests don't wait for READY any more.
+    fn stop_waiting(&self) {
+        if self.login.waiting.swap(false, SeqCst) {
+            self.login.ready.notify_waiters();
+        }
+    }
+
+    /// The gateway session went up (READY, RESUMED) or down. Only a refusal of
+    /// a request sent while it was up ends the login: until then a 401 can
+    /// just mean Discord has retired the token READY brings a new one for.
+    pub fn set_session_live(&self, live: bool) {
+        self.login.live.store(live, SeqCst);
+        if live {
+            self.stop_waiting();
+        }
+    }
+
+    /// The gateway refused the login: nothing more is sent with it, and what
+    /// still waited for READY fails at once.
+    pub fn login_over(&self) {
+        self.login.refused.store(true, SeqCst);
+        self.stop_waiting();
+    }
+
+    /// `f` runs once, when a request finds that Discord refuses the login.
+    pub fn on_login_refused(&self, f: impl Fn() + Send + Sync + 'static) {
+        let _ = self.login.on_refused.set(Box::new(f));
+    }
+
+    /// Discord has ended this login (logged out elsewhere, a password change,
+    /// a suspension). Every later request would only be refused too, so none
+    /// is sent: they fail at once, the way Discord would have answered them.
+    pub fn login_refused(&self) -> bool {
+        self.login.refused.load(SeqCst)
+    }
+
+    /// The `Authorization` for a request about to be sent, and whether the
+    /// session is up now.
+    fn authorization(&self) -> Result<(Option<String>, bool)> {
+        if self.login_refused() {
+            return Err(ApiError { status: 401, code: Some(0), message: "401: Unauthorized".into() }.into());
+        }
+        Ok((self.token(), self.login.live.load(SeqCst)))
+    }
+
+    /// Discord answered `status` / `code` to a request sent with `sent` while
+    /// the session was `live`. If that refuses the login still in use, it's over.
+    fn note_refusal(&self, status: StatusCode, code: Option<u64>, sent: Option<&str>, live: bool) {
+        if !is_dead_login(status, code) || !live || sent.is_none() || self.token().as_deref() != sent {
+            return;
+        }
+        if !self.login.refused.swap(true, SeqCst) {
+            log::warn!("http: Discord no longer takes this login; nothing more is sent with it");
+            if let Some(f) = self.login.on_refused.get() {
+                f();
+            }
+        }
     }
 
     /// Discord replaced the login token (see the gateway's `TokenRefreshed`):
@@ -424,17 +548,20 @@ impl Http {
     /// The request behind `request_with`; `held` is how long the caller
     /// already waited before it (history pacing), for the Request Log.
     async fn send_json(&self, method: Method, path: &str, body: Option<Value>, extra: &[(&str, String)], held: Duration) -> Result<Value> {
-        let url = format!("{API_BASE}{path}");
+        let asked = Instant::now();
+        self.until_ready().await;
+        let mut held = held + asked.elapsed();
+        let url = format!("{}{path}", self.base);
         let route = ratelimit::route_key(&method, path);
         guard::note(&method, path, body.as_ref());
-        let mut held = held;
         for attempt in 0..5 {
             let waiting = Instant::now();
             ratelimit::acquire(&route).await;
+            let (token, live) = self.authorization()?;
             let mut trace = Sent::start(&method, path, held + waiting.elapsed());
             held = Duration::ZERO;
             let mut req = self.client.request(method.clone(), &url);
-            if let Some(token) = self.token() {
+            if let Some(token) = &token {
                 req = req.header("Authorization", token);
             }
             if let Some(locale) = account_locale() {
@@ -502,6 +629,7 @@ impl Http {
                 if status == StatusCode::UNAUTHORIZED {
                     note_unauthorized(&method, path, &message);
                 }
+                self.note_refusal(status, code, token.as_deref(), live);
                 return Err(ApiError { status: status.as_u16(), code, message }.into());
             }
             return Ok(if text.is_empty() {
@@ -517,12 +645,14 @@ impl Http {
     /// plus one file part named `file`.
     pub async fn upload_form(&self, path: &str, fields: &[(String, String)], file: (String, Vec<u8>, String)) -> Result<Value> {
         use reqwest::multipart::{Form, Part};
-        let url = format!("{API_BASE}{path}");
+        let url = format!("{}{path}", self.base);
         let route = ratelimit::route_key(&Method::POST, path);
         guard::note(&Method::POST, path, None);
+        self.until_ready().await;
         for _ in 0..3 {
             let waiting = Instant::now();
             ratelimit::acquire(&route).await;
+            let (token, live) = self.authorization()?;
             let mut trace = Sent::start(&Method::POST, path, waiting.elapsed());
             let mut form = Form::new();
             for (k, v) in fields {
@@ -531,7 +661,7 @@ impl Http {
             let (name, bytes, mime) = &file;
             form = form.part("file", Part::bytes(bytes.clone()).file_name(name.clone()).mime_str(mime)?);
             let mut req = self.client.post(&url).multipart(form).timeout(Duration::from_secs(120));
-            if let Some(token) = self.token() {
+            if let Some(token) = &token {
                 req = req.header("Authorization", token);
             }
             let (status, text) = match answer(req, &route, &mut trace).await? {
@@ -546,6 +676,7 @@ impl Http {
                     message = format!("{message} ({})", fields.join("; "));
                 }
                 let code = parsed.as_ref().and_then(|v| v["code"].as_u64());
+                self.note_refusal(status, code, token.as_deref(), live);
                 return Err(ApiError { status: status.as_u16(), code, message }.into());
             }
             return Ok(if text.is_empty() { Value::Null } else { serde_json::from_str(&text)? });
@@ -556,8 +687,10 @@ impl Http {
     /// One request, no retries, answered whatever the status: (status, body).
     /// For account changes, where a 401 can be "verify it's you first".
     pub async fn request_raw(&self, method: Method, path: &str, body: Option<Value>, extra: &[(&str, String)]) -> Result<(u16, Value)> {
-        let mut req = self.client.request(method.clone(), format!("{API_BASE}{path}"));
-        if let Some(token) = self.token() {
+        self.until_ready().await;
+        let (token, live) = self.authorization()?;
+        let mut req = self.client.request(method.clone(), format!("{}{path}", self.base));
+        if let Some(token) = &token {
             req = req.header("Authorization", token);
         }
         if let Some(locale) = account_locale() {
@@ -575,7 +708,11 @@ impl Http {
         guard::note(&method, path, body.as_ref());
         let mut trace = Sent::start(&method, path, Duration::ZERO);
         match answer(req, &route, &mut trace).await? {
-            Some((status, text)) => Ok((status.as_u16(), serde_json::from_str(&text).unwrap_or(Value::Null))),
+            Some((status, text)) => {
+                let body: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+                self.note_refusal(status, body["code"].as_u64(), token.as_deref(), live);
+                Ok((status.as_u16(), body))
+            }
             None => Ok((429, json!({ "message": "You are being rate limited." }))),
         }
     }
@@ -1026,6 +1163,13 @@ impl Http {
         Ok(())
     }
 
+    /// Block someone, or unblock them.
+    pub async fn set_blocked(&self, user: Id, on: bool) -> Result<()> {
+        let (method, body) = if on { (Method::PUT, Some(json!({ "type": 2 }))) } else { (Method::DELETE, None) };
+        self.request(method, &format!("/users/@me/relationships/{user}"), body).await?;
+        Ok(())
+    }
+
     /// "Create Your Server": `body` is Discord's (name, icon, the template's
     /// channels, `guild_template_code`). Returns the new server's ID; the
     /// server itself arrives over the gateway (GUILD_CREATE).
@@ -1105,9 +1249,12 @@ impl Http {
     /// End this session at Discord, the way its own client logs out: the token
     /// stops working everywhere. Nothing to do without a token.
     pub async fn logout(&self) -> Result<()> {
-        if self.token().is_none() {
+        // (A login Discord refused is over already.)
+        if self.token().is_none() || self.login_refused() {
             return Ok(());
         }
+        // (Logging out while still connecting: there will be no READY to wait for.)
+        self.stop_waiting();
         self.request(Method::POST, "/auth/logout", Some(json!({ "provider": null, "voip_provider": null }))).await?;
         Ok(())
     }
@@ -1248,6 +1395,113 @@ mod tests {
         assert!(status.is_success());
         assert!(!head.contains("transfer-encoding"), "sent in chunks: {head}");
         assert!(body == data, "the file arrived changed");
+    }
+
+    /// An API on this computer that gives every request `answer`, and counts them.
+    async fn api(answer: (u16, &'static str)) -> (std::sync::Arc<str>, std::sync::Arc<std::sync::atomic::AtomicU32>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let count = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let asked = count.clone();
+        tokio::spawn(async move {
+            while let Ok((mut tcp, _)) = listener.accept().await {
+                asked.fetch_add(1, SeqCst);
+                let _ = tcp.read(&mut [0u8; 8192]).await;
+                let (status, body) = answer;
+                let head = format!("HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+                let _ = tcp.write_all((head + body).as_bytes()).await;
+            }
+        });
+        (base.into(), count)
+    }
+
+    const DEAD_LOGIN: (u16, &str) = (401, r#"{"message":"401: Unauthorized","code":0}"#);
+
+    /// Once Discord has refused the login, nothing more reaches it: not a
+    /// read, a change or an upload, from any copy of the client.
+    #[tokio::test]
+    async fn a_refused_login_is_not_used_again() {
+        let (base, asked) = api(DEAD_LOGIN).await;
+        let http = Http { base, ..Http::new(Some("tok".into())) };
+        let told = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let count = told.clone();
+        http.on_login_refused(move || {
+            count.fetch_add(1, SeqCst);
+        });
+        http.set_session_live(true);
+        assert!(http.request(Method::GET, "/a", None).await.is_err());
+        assert_eq!((asked.load(SeqCst), told.load(SeqCst)), (1, 1));
+
+        let copy = http.clone();
+        let e = copy.request(Method::GET, "/b", None).await.unwrap_err();
+        assert_eq!(e.downcast_ref::<ApiError>().map(|a| (a.status, a.code)), Some((401, Some(0))));
+        assert!(copy.request(Method::POST, "/c", Some(json!({}))).await.is_err());
+        assert!(copy.request_raw(Method::GET, "/d", None, &[]).await.is_err());
+        assert!(copy.upload_form("/e", &[], ("f".into(), vec![1], "image/png".into())).await.is_err());
+        assert!(copy.logout().await.is_ok());
+        assert_eq!((asked.load(SeqCst), told.load(SeqCst)), (1, 1), "something was still sent, or it was told twice");
+    }
+
+    /// A 401 that isn't about the login in use leaves it alone.
+    #[tokio::test]
+    async fn other_refusals_leave_the_login() {
+        // Before READY, which may be bringing the token that replaces this one.
+        let (base, asked) = api(DEAD_LOGIN).await;
+        let http = Http { base, ..Http::new(Some("tok".into())) };
+        assert!(http.request(Method::GET, "/a", None).await.is_err());
+        assert!(!http.login_refused());
+        assert!(http.request(Method::GET, "/a", None).await.is_err());
+        assert_eq!(asked.load(SeqCst), 2);
+        // Sent with a token that has been replaced since.
+        http.set_session_live(true);
+        http.note_refusal(StatusCode::UNAUTHORIZED, Some(0), Some("older"), true);
+        assert!(!http.login_refused());
+        // "Verify it's you" first (60003).
+        let (base, _) = api((401, r#"{"message":"Two factor is required","code":60003}"#)).await;
+        let http = Http { base, ..Http::new(Some("tok".into())) };
+        http.set_session_live(true);
+        assert_eq!(http.request_raw(Method::PATCH, "/users/@me", None, &[]).await.unwrap().0, 401);
+        assert!(!http.login_refused());
+    }
+
+    /// A new session's requests go out only after READY, with the login token
+    /// it brought.
+    #[tokio::test(start_paused = true)]
+    async fn a_new_sessions_requests_wait_for_ready() {
+        let http = Http::for_session("old".into());
+        let early = {
+            let http = http.clone();
+            tokio::spawn(async move {
+                http.until_ready().await;
+                http.token()
+            })
+        };
+        tokio::time::sleep(READY_WITHIN / 2).await;
+        assert!(!early.is_finished());
+        http.set_token("new".into());
+        http.set_session_live(true);
+        assert_eq!(early.await.unwrap().as_deref(), Some("new"));
+
+        // Once is enough: nothing waits while the gateway reconnects, and
+        // clients without a gateway never do.
+        let start = tokio::time::Instant::now();
+        http.set_session_live(false);
+        http.until_ready().await;
+        Http::new(Some("other".into())).until_ready().await;
+        assert_eq!(start.elapsed(), Duration::ZERO);
+
+        // A gateway that can't be reached holds them up only so long.
+        let http = Http::for_session("tok".into());
+        http.until_ready().await;
+        assert_eq!(start.elapsed(), READY_WITHIN);
+
+        // A login the gateway refuses isn't used for what waited.
+        let http = Http::for_session("dead".into());
+        http.login_over();
+        http.until_ready().await;
+        assert!(http.authorization().is_err());
+        assert_eq!(start.elapsed(), READY_WITHIN);
     }
 
     #[test]

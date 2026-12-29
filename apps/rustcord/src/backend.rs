@@ -1,6 +1,7 @@
 //! Background tokio runtime that owns all networking. The UI thread talks to it
 //! with [`Command`]s and receives [`Event`]s.
 
+use crate::paced::{MemberSearch, ReadMarks, VoiceToggles};
 use discord::gateway::{self, GatewayCommand, GatewayEvent};
 use discord::model::{Id, Message, OutgoingMessage, ReactionEmoji, UserProfile};
 use discord::Http;
@@ -45,8 +46,12 @@ pub enum Command {
     FetchBytes(String),
     /// Change status / custom status live (op 3) and save it to the account.
     SetStatus { status: String, custom: Option<discord::settings_proto::CustomStatus> },
-    /// Mark read up to `msg`.
-    Ack { channel: Id, msg: Id },
+    /// Mark read up to `msg`. Sent after a moment, so a channel you're reading is
+    /// marked once and not at every message (`now`: "Mark As Read" was clicked).
+    Ack { channel: Id, msg: Id, now: bool },
+    /// The app closes: the read marks still waiting go now. `done` hears when
+    /// they have (or that there were none).
+    AckRest { done: std::sync::mpsc::Sender<()> },
     /// Mark unread from `msg`.
     AckManual { channel: Id, msg: Id, mentions: u32 },
     /// Accept/add (true) or remove/decline (false) a relationship.
@@ -91,6 +96,9 @@ pub enum Command {
     AnswerRequest { channel: Id, accept: bool },
     FetchRequestPreviews(Vec<Id>),
     SendFriendRequest(String),
+    /// Block someone, or unblock them: waits its turn among the friend-list
+    /// changes; answered under `tag`.
+    Block { tag: String, user: Id, on: bool },
     /// Game names / icons for Game Collection.
     FetchApps(Vec<Id>),
     /// Ignore someone (Discord's "Ignore"), or stop ignoring them.
@@ -194,6 +202,9 @@ pub enum Command {
 
 pub enum Event {
     Gateway(GatewayEvent),
+    /// Discord refused the login on a request: the session is over, as with
+    /// the gateway's `AuthFailed` (see `Http::login_refused`).
+    LoginRefused,
     Messages { channel: Id, before: Option<Id>, result: Result<Vec<Message>, String> },
     SendFailed { channel: Id, nonce: String, error: String },
     /// Discord wants a captcha solved before it takes this friend request.
@@ -448,20 +459,34 @@ impl Backend {
 /// One friend-list change waiting its turn in [`relationship_queue`].
 struct RelJob {
     http: Http,
-    user: Id,
     op: RelOp,
-    /// Where it was clicked (None: a follow-up of an earlier change for the
-    /// same person, which keeps that one's location).
-    location: Option<&'static str>,
 }
 
 enum RelOp {
-    Add,
-    Remove,
+    /// `location`: where it was clicked. (The two follow-ups below keep that
+    /// of the change they belong to.)
+    Add { user: Id, location: &'static str },
+    Remove { user: Id, location: &'static str },
     /// Accept a stranger's request once you've confirmed it.
-    AcceptStranger,
+    AcceptStranger { user: Id },
     /// Add again with a solved captcha.
-    Solved { captcha: discord::model::CaptchaAnswer, stranger: bool },
+    Solved { user: Id, captcha: discord::model::CaptchaAnswer, stranger: bool },
+    /// The Add Friend box.
+    ByName(String),
+    /// Block or unblock, answered under `tag`.
+    Block { tag: String, user: Id, on: bool },
+}
+
+impl RelOp {
+    /// Tell the app what became of it. (The first four say why they failed
+    /// themselves; here only that they are done.)
+    fn done(self, em: &Emitter, result: Result<(), String>) {
+        match self {
+            RelOp::Add { user, .. } | RelOp::Remove { user, .. } | RelOp::AcceptStranger { user } | RelOp::Solved { user, .. } => em.emit(Event::RelationshipDone { user }),
+            RelOp::ByName(name) => em.emit(Event::FriendRequest(result.map(|()| name))),
+            RelOp::Block { tag, .. } => em.emit(Event::Api { tag, result: result.map(|()| serde_json::Value::Null) }),
+        }
+    }
 }
 
 /// Gap between two friend-list changes: a person clicking through a list.
@@ -473,8 +498,8 @@ const REL_WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
 /// Discord said "slow down" (429) during a change: nothing more for this long.
 const REL_BACKOFF: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Friend-list changes (accept, add, decline, remove) go out one at a time,
-/// paced like a person clicking, never all at once. Accepting many requests
+/// Friend-list changes (accept, add, decline, remove, block) go out one at a
+/// time, with a pause between them, never all at once. Accepting many requests
 /// in a burst (each its own parallel request, none saying where it was
 /// clicked) got an account locked by Discord until its password was reset.
 /// A captcha or an account error drops the rest of the queue.
@@ -502,20 +527,19 @@ async fn relationship_queue(mut rx: UnboundedReceiver<RelJob>, em: Emitter) {
             tokio::time::sleep_until(tokio::time::Instant::from_std(ready)).await;
         }
 
-        let RelJob { http, user, op, location } = job;
-        let location = match location {
-            Some(l) => {
-                locations.insert(user, l);
-                l
-            }
-            None => locations.get(&user).copied().unwrap_or("Friends"),
-        };
+        let RelJob { http, op } = job;
+        if let RelOp::Add { user, location } | RelOp::Remove { user, location } = &op {
+            locations.insert(*user, location);
+        }
+        let place = |user: &Id| locations.get(user).copied().unwrap_or("Friends");
         let limited = discord::http::rate_limit_count();
-        let (add, result) = match &op {
-            RelOp::Add => (true, http.add_friend(user, location).await),
-            RelOp::Remove => (false, http.remove_relationship(user, location).await),
-            RelOp::AcceptStranger => (true, http.add_friend_with(user, None, true, location).await),
-            RelOp::Solved { captcha, stranger } => (true, http.add_friend_with(user, Some(captcha), *stranger, location).await),
+        let result = match &op {
+            RelOp::Add { user, location } => http.add_friend(*user, location).await,
+            RelOp::Remove { user, location } => http.remove_relationship(*user, location).await,
+            RelOp::AcceptStranger { user } => http.add_friend_with(*user, None, true, place(user)).await,
+            RelOp::Solved { user, captcha, stranger } => http.add_friend_with(*user, Some(captcha), *stranger, place(user)).await,
+            RelOp::ByName(name) => http.send_friend_request(name).await,
+            RelOp::Block { user, on, .. } => http.set_blocked(*user, *on).await,
         };
         let sent = Instant::now();
         last = Some(sent);
@@ -526,45 +550,51 @@ async fn relationship_queue(mut rx: UnboundedReceiver<RelJob>, em: Emitter) {
         }
 
         let mut stop = None;
+        let mut answer = Ok(());
         if let Err(e) = result {
             let error = format!("{e:#}");
             let code = discord::http::ApiError::code_of(&e);
             let status = e.downcast_ref::<discord::http::ApiError>().map(|a| a.status);
             let captcha = crate::captcha_view::Challenge::from_error(&error);
             let needs_confirming = code == Some(discord::http::STRANGER_REQUEST_NEEDS_CONFIRMATION);
+            // Signed out, locked or asked to verify: don't keep going.
+            let refused = matches!(status, Some(401 | 403)) || code == Some(40002);
+            if captcha.is_some() {
+                stop = Some("Discord wanted a captcha");
+            } else if refused {
+                stop = Some("Discord refused the change");
+            }
             match &op {
                 // A stranger's request: Discord asks you to confirm (like its client does).
-                RelOp::Add | RelOp::Solved { stranger: false, .. } if needs_confirming => {
+                RelOp::Add { user, .. } | RelOp::Solved { user, stranger: false, .. } if needs_confirming => {
                     log::info!("friends: accepting {user}'s request needs confirming (no mutual friends or small servers)");
-                    em.emit(Event::FriendStranger { user });
+                    stop = None;
+                    em.emit(Event::FriendStranger { user: *user });
                 }
                 RelOp::Solved { .. } => {
                     let error = if captcha.is_some() { "Discord didn't accept the captcha. Try again.".to_string() } else { error };
                     em.emit(Event::Error(format!("Couldn't add friend: {error}")));
                     stop = Some("Discord wanted a captcha");
                 }
-                _ => match captcha.filter(|_| add) {
-                    Some(challenge) => {
-                        em.emit(Event::FriendCaptcha { user, challenge, stranger: matches!(op, RelOp::AcceptStranger) });
-                        stop = Some("Discord wanted a captcha");
+                RelOp::Add { user, .. } | RelOp::AcceptStranger { user } if captcha.is_some() => {
+                    if let Some(challenge) = captcha {
+                        em.emit(Event::FriendCaptcha { user: *user, challenge, stranger: matches!(op, RelOp::AcceptStranger { .. }) });
                     }
-                    None => {
-                        let what = if matches!(op, RelOp::AcceptStranger) { "Couldn't accept the friend request" } else { "Couldn't update friend" };
-                        em.emit(Event::Error(format!("{what}: {error}")));
-                        // Signed out, locked or asked to verify: don't keep going.
-                        if matches!(status, Some(401 | 403)) || code == Some(40002) {
-                            stop = Some("Discord refused the change");
-                        }
-                    }
-                },
+                }
+                RelOp::ByName(_) | RelOp::Block { .. } => answer = Err(error),
+                _ => {
+                    let what = if matches!(op, RelOp::AcceptStranger { .. }) { "Couldn't accept the friend request" } else { "Couldn't update friend" };
+                    em.emit(Event::Error(format!("{what}: {error}")));
+                }
             }
         }
-        em.emit(Event::RelationshipDone { user });
+        op.done(&em, answer);
         if let Some(why) = stop {
             let mut dropped = 0;
             while let Ok(j) = rx.try_recv() {
-                dropped += 1;
-                em.emit(Event::RelationshipDone { user: j.user });
+                // (These two say so themselves.)
+                dropped += usize::from(!matches!(j.op, RelOp::ByName(_) | RelOp::Block { .. }));
+                j.op.done(&em, Err(format!("{why} before this one, so it wasn't sent. Try again later.")));
             }
             if dropped > 0 {
                 log::warn!("friends: {why}; dropped {dropped} queued friend-list changes");
@@ -743,6 +773,8 @@ async fn end_session(http: Http, done: Option<std::sync::mpsc::Sender<()>>) {
         Ok(Err(e)) => log::warn!("logout: Discord didn't end the session ({e:#}); it stays listed under Devices until it is logged out there"),
         Err(_) => log::warn!("logout: no answer from Discord; the session stays listed under Devices until it is logged out there"),
     }
+    // (A read mark still waiting has no login to go with any more.)
+    http.login_over();
     if let Some(done) = done {
         let _ = done.send(());
     }
@@ -786,7 +818,14 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
     let mut voice_bitrate: Option<u32> = None;
     let bulk_acks: std::sync::Arc<BulkAcks> = Default::default();
     // Discord hands back a token with each ack; the next ack sends it.
-    let ack_token: std::sync::Arc<tokio::sync::Mutex<Option<String>>> = Default::default();
+    let mut ack_token: std::sync::Arc<tokio::sync::Mutex<Option<String>>> = Default::default();
+    // What is done in quick succession and goes out once (see `paced`).
+    let mut read_marks: std::sync::Arc<ReadMarks> = Default::default();
+    let mut toggles = VoiceToggles::default();
+    let mut member_search = MemberSearch::default();
+    // Your status is saved one change at a time, and of those waiting only the
+    // newest: (how many were asked for, whose turn it is).
+    let mut status_saves: std::sync::Arc<(std::sync::atomic::AtomicU64, tokio::sync::Mutex<()>)> = Default::default();
     // Rich Presence: the local discord-ipc pipe, and the games' activities as
     // they go into your presence (with a generation so a slow lookup can't
     // overwrite a newer update).
@@ -795,10 +834,10 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
     let base_presence: std::sync::Arc<std::sync::Mutex<serde_json::Value>> =
         std::sync::Arc::new(std::sync::Mutex::new(gateway::presence_payload("online", None)));
     // "Listening to Spotify" (beside the games' activities), the token it is read with
-    // (None: Spotify isn't connected or doesn't show as status; looked up again later)
+    // and until when that holds (None: Spotify isn't connected or doesn't show as status)
     // and whether a look is under way.
-    let spotify_now: std::sync::Arc<std::sync::Mutex<Option<serde_json::Value>>> = Default::default();
-    let spotify_token: std::sync::Arc<std::sync::Mutex<Option<(Option<String>, std::time::Instant)>>> = Default::default();
+    let mut spotify_now: std::sync::Arc<std::sync::Mutex<Option<serde_json::Value>>> = Default::default();
+    let mut spotify_token: std::sync::Arc<std::sync::Mutex<Option<(Option<String>, std::time::Instant)>>> = Default::default();
     let spotify_busy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let rpc_gen = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let rpc_names: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, String>>> = Default::default();
@@ -823,7 +862,22 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
         tx
     };
 
-    while let Some(cmd) = rx.recv().await {
+    loop {
+        // (A mute or deafen held back goes when its moment comes.)
+        let cmd = match toggles.deadline() {
+            None => rx.recv().await,
+            Some(at) => match tokio::time::timeout_at(at, rx.recv()).await {
+                Ok(cmd) => cmd,
+                Err(_) => {
+                    toggles.send_now(tokio::time::Instant::now());
+                    if let (Some((guild, channel, mute, deaf)), Some(g)) = (voice_where, &gateway) {
+                        let _ = g.send(GatewayCommand::Send(voice_state(guild, Some(channel), mute, deaf, video_on)));
+                    }
+                    continue;
+                }
+            },
+        };
+        let Some(cmd) = cmd else { break };
         // (This thread's share of the allocator, now and then.)
         crate::diagnostics::release_this_threads_memory();
         match cmd {
@@ -836,7 +890,16 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                 }
                 em = base.for_session(session);
                 presence_cache::set_account(account);
-                http = Http::new(Some(token.clone()));
+                http = Http::for_session(token.clone());
+                // Discord refusing the login on a request ends the session as
+                // its gateway refusing it does.
+                let refused = em.clone();
+                http.on_login_refused(move || refused.emit(Event::LoginRefused));
+                // (What waited was the last session's, and so are its ack
+                // token, its Spotify and what that was playing.)
+                (read_marks, ack_token, status_saves, spotify_token, spotify_now) = Default::default();
+                toggles = Default::default();
+                member_search = Default::default();
                 // Show the account as it was last time while the gateway
                 // connects (READY for a big account takes a few seconds).
                 if let Some(account) = account {
@@ -869,31 +932,14 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                 }
                 let (gtx, grx) = unbounded_channel();
                 let (em2, http2, gtx2) = (em.clone(), http.clone(), gtx.clone());
-                let (base2, rpc_extra2, spotify2) = (base_presence.clone(), rpc_extra.clone(), spotify_now.clone());
+                let (base2, rpc_extra2, spotify2, spotify_login) = (base_presence.clone(), rpc_extra.clone(), spotify_now.clone(), spotify_token.clone());
                 tokio::spawn(async move {
                     // Connect with the status you had last time (cached); the
                     // settings themselves come with READY. Without a cache
-                    // (first run), read them first, so an invisible account
-                    // never flashes online.
-                    let presence = match presence_cache::load() {
-                        Some(p) => p,
-                        None => match tokio::time::timeout(std::time::Duration::from_secs(6), http2.settings_proto()).await {
-                            Ok(Ok(s)) => {
-                                let p = gateway::presence_payload(&s.status, s.custom_status.as_ref());
-                                presence_cache::save(&p);
-                                em2.emit(Event::Settings(s));
-                                p
-                            }
-                            Ok(Err(e)) => {
-                                log::warn!("settings: couldn't read account settings: {e}");
-                                gateway::presence_payload("online", None)
-                            }
-                            Err(_) => {
-                                log::warn!("settings: timed out reading account settings");
-                                gateway::presence_payload("online", None)
-                            }
-                        },
-                    };
+                    // (first run) start invisible, so an account that is never
+                    // flashes online: READY's status follows at once, and
+                    // nothing has to be asked for before it.
+                    let presence = presence_cache::load().unwrap_or_else(|| gateway::presence_payload("invisible", None));
                     if let Ok(mut b) = base2.lock() {
                         *b = presence.clone();
                     }
@@ -918,10 +964,21 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                         // Discord retires the old login as it hands over the new
                         // one: every request from here on sends the new one, not
                         // only those after the app has heard of it.
-                        if let GatewayEvent::TokenRefreshed(token) = &e {
-                            http2.set_token(token.clone());
+                        match &e {
+                            GatewayEvent::TokenRefreshed(token) => http2.set_token(token.clone()),
+                            GatewayEvent::Connected => http2.set_session_live(true),
+                            GatewayEvent::Connecting | GatewayEvent::Disconnected { .. } | GatewayEvent::Fatal(_) => http2.set_session_live(false),
+                            GatewayEvent::AuthFailed => http2.login_over(),
+                            GatewayEvent::Dispatch { .. } => {}
                         }
                         if let GatewayEvent::Dispatch { name, data } = &e {
+                            // An account was linked, unlinked or changed (such as
+                            // "Display Spotify as your status"): look again.
+                            if name == "USER_CONNECTIONS_UPDATE" {
+                                if let Ok(mut c) = spotify_login.lock() {
+                                    *c = None;
+                                }
+                            }
                             if name == "READY" {
                                 let sent = sent.lock().map(|s| s.clone()).unwrap_or_default();
                                 settings_from_ready(data, &sent, &gtx2, &http2, &em2, &base2, &rpc_extra2, &spotify2);
@@ -947,23 +1004,50 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                     let _ = g.send(gateway::presence_update(composed.clone()));
                 }
                 em.emit(Event::OwnPresence(composed));
-                let (http, em) = (http.clone(), em.clone());
+                let (http, em, saves) = (http.clone(), em.clone(), status_saves.clone());
+                let mine = saves.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                 tokio::spawn(async move {
+                    let _turn = saves.1.lock().await;
+                    if saves.0.load(std::sync::atomic::Ordering::SeqCst) != mine {
+                        return;
+                    }
                     if let Err(e) = http.save_status(&status, custom.as_ref()).await {
                         em.emit(Event::Error(format!("Couldn't save your status: {e:#}")));
                     }
                 });
             }
-            Command::Ack { channel, msg } => {
-                let (http, tok) = (http.clone(), ack_token.clone());
+            Command::Ack { channel, msg, now } => {
+                if now {
+                    read_marks.let_go(channel);
+                }
+                let Some(turn) = read_marks.wait(channel, msg) else { continue };
+                let (http, tok, marks) = (http.clone(), ack_token.clone(), read_marks.clone());
                 tokio::spawn(async move {
+                    if !now {
+                        tokio::time::sleep(ReadMarks::WAIT).await;
+                    }
+                    let Some(msg) = marks.take(channel, turn) else { return };
                     let mut guard = tok.lock().await;
                     if let Ok(next) = http.ack(channel, msg, guard.take()).await {
                         *guard = next;
                     }
                 });
             }
+            Command::AckRest { done } => {
+                let rest = read_marks.take_all();
+                let (http, tok) = (http.clone(), ack_token.clone());
+                tokio::spawn(async move {
+                    for (channel, msg) in rest {
+                        let mut guard = tok.lock().await;
+                        if let Ok(next) = http.ack(channel, msg, guard.take()).await {
+                            *guard = next;
+                        }
+                    }
+                    let _ = done.send(());
+                });
+            }
             Command::AckManual { channel, msg, mentions } => {
+                read_marks.let_go(channel);
                 let http = http.clone();
                 tokio::spawn(async move {
                     let _ = http.ack_manual(channel, msg, mentions).await;
@@ -1105,11 +1189,10 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                 });
             }
             Command::SendFriendRequest(name) => {
-                let (http, em) = (http.clone(), em.clone());
-                tokio::spawn(async move {
-                    let r = http.send_friend_request(&name).await.map(|_| name).map_err(|e| format!("{e:#}"));
-                    em.emit(Event::FriendRequest(r));
-                });
+                let _ = rel_queue.send(RelJob { http: http.clone(), op: RelOp::ByName(name) });
+            }
+            Command::Block { tag, user, on } => {
+                let _ = rel_queue.send(RelJob { http: http.clone(), op: RelOp::Block { tag, user, on } });
             }
             Command::FetchQuests => {
                 let (http, em) = (http.clone(), em.clone());
@@ -1326,27 +1409,29 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                         if !share {
                             return None;
                         }
-                        // The token lasts an hour; "no Spotify here" is asked again every ten minutes.
-                        let cached = cache.lock().ok().and_then(|c| c.clone()).filter(|(token, at)| at.elapsed().as_secs() < if token.is_some() { 45 * 60 } else { 10 * 60 });
+                        let cached = cache.lock().ok().and_then(|c| c.clone()).filter(|(_, until)| std::time::Instant::now() < *until);
                         let token = match cached {
                             Some((token, _)) => token,
                             None => {
-                                let token = match http.spotify_status_token().await {
+                                // The token lasts an hour. "No Spotify here" holds until
+                                // Discord says your connections changed, which forgets
+                                // it; a failed look is worth another before that.
+                                let (token, minutes) = match http.spotify_status_token().await {
                                     Ok(Some(token)) => {
                                         log::info!("spotify: connected; watching what it plays");
-                                        Some(token)
+                                        (Some(token), 45)
                                     }
                                     Ok(None) => {
                                         log::info!("spotify: not connected to this account, or \"Display Spotify as your status\" is off");
-                                        None
+                                        (None, 24 * 60)
                                     }
                                     Err(e) => {
                                         log::warn!("spotify: couldn't get the connection's token: {e:#}");
-                                        None
+                                        (None, 10)
                                     }
                                 };
                                 if let Ok(mut c) = cache.lock() {
-                                    *c = Some((token.clone(), std::time::Instant::now()));
+                                    *c = Some((token.clone(), std::time::Instant::now() + std::time::Duration::from_secs(minutes * 60)));
                                 }
                                 token
                             }
@@ -1477,7 +1562,9 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                 }
                 if let (Some((guild, channel, _, _)), Some(g)) = (voice_where, &gateway) {
                     voice_where = Some((guild, channel, gateway_mute, gateway_deaf));
-                    let _ = g.send(GatewayCommand::Send(voice_state(guild, Some(channel), gateway_mute, gateway_deaf, video_on)));
+                    if toggles.send_now(tokio::time::Instant::now()) {
+                        let _ = g.send(GatewayCommand::Send(voice_state(guild, Some(channel), gateway_mute, gateway_deaf, video_on)));
+                    }
                 } else {
                     log::warn!("voice: mute/deafen changed but no voice channel is known to the backend");
                 }
@@ -1667,12 +1754,16 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                 }
             }
             Command::SearchMembers { guild, query } => {
-                if let Some(g) = &gateway {
+                let Some(g) = gateway.clone() else { continue };
+                let Some(at) = member_search.at((guild, query.clone()), tokio::time::Instant::now()) else { continue };
+                let task = tokio::spawn(async move {
+                    tokio::time::sleep_until(at).await;
                     let _ = g.send(GatewayCommand::Send(serde_json::json!({
                         "op": 8,
                         "d": { "guild_id": guild.to_string(), "query": query, "limit": 25, "presences": false }
                     })));
-                }
+                });
+                member_search.sent_by(task.abort_handle());
             }
             Command::RequestMembers { guild, users } => {
                 if let Some(g) = &gateway {
@@ -1711,14 +1802,14 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
                 });
             }
             Command::Relationship { user, add, location } => {
-                let op = if add { RelOp::Add } else { RelOp::Remove };
-                let _ = rel_queue.send(RelJob { http: http.clone(), user, op, location: Some(location) });
+                let op = if add { RelOp::Add { user, location } } else { RelOp::Remove { user, location } };
+                let _ = rel_queue.send(RelJob { http: http.clone(), op });
             }
             Command::AcceptStranger { user } => {
-                let _ = rel_queue.send(RelJob { http: http.clone(), user, op: RelOp::AcceptStranger, location: None });
+                let _ = rel_queue.send(RelJob { http: http.clone(), op: RelOp::AcceptStranger { user } });
             }
             Command::AddFriendSolved { user, captcha, stranger } => {
-                let _ = rel_queue.send(RelJob { http: http.clone(), user, op: RelOp::Solved { captcha, stranger }, location: None });
+                let _ = rel_queue.send(RelJob { http: http.clone(), op: RelOp::Solved { user, captcha, stranger } });
             }
             Command::Logout { done } => {
                 if let Some(g) = gateway.take() {

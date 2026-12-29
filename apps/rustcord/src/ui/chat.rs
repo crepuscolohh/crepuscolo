@@ -104,6 +104,43 @@ fn jump_id(ch: Id) -> egui::Id {
     egui::Id::new(("jump_to", ch.0))
 }
 
+/// Whether the view (of a chat `content` high, with `stand_ins` above its
+/// oldest message) calls for older messages: near the top once you've scrolled
+/// up from the newest, or what's loaded doesn't fill it. Opening a chat isn't
+/// a reason to go through its history.
+fn older_near(view: Rect, stand_ins: f32, content: f32) -> bool {
+    let at_bottom = view.bottom() >= content - 2.0;
+    let short = content - stand_ins < view.height();
+    short || !at_bottom && view.top() < stand_ins + 600.0
+}
+
+/// Whether to ask for older messages in this frame, the view being `near`
+/// the oldest loaded one (`first`). Not in the frame a page arrives in: the
+/// chat takes its place (the bottom, or what you were reading) only after it.
+/// And after a page that added nothing to see (`height` hasn't grown: all of
+/// it hidden or folded away) only once you scroll on.
+fn older_turn(ui: &Ui, ch: Id, first: Option<Id>, height: f32, near: bool) -> bool {
+    let drawn_id = egui::Id::new(("older_drawn", ch.0));
+    let asked_id = egui::Id::new(("older_asked", ch.0));
+    if ui.data(|d| d.get_temp::<Option<Id>>(drawn_id)) != Some(first) {
+        ui.data_mut(|d| d.insert_temp(drawn_id, first));
+        ui.ctx().request_repaint();
+        return false;
+    }
+    if !near {
+        return false;
+    }
+    let asked = ui.data(|d| d.get_temp::<(Option<Id>, f32)>(asked_id));
+    if asked.is_some_and(|(at, was)| first < at && height <= was + 1.0) {
+        let scrolling = ui.input(|i| i.smooth_scroll_delta.y != 0.0 || i.pointer.primary_down() || [Key::PageUp, Key::Home, Key::ArrowUp].iter().any(|k| i.key_down(*k)));
+        if !scrolling {
+            return false;
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(asked_id, (first, height)));
+    true
+}
+
 fn message_scroll_area(ch: Id, follow_bottom: bool) -> ScrollArea {
     ScrollArea::vertical()
         .id_salt(("messages", ch.0))
@@ -1323,7 +1360,7 @@ impl RustCord {
                 }
             }
             UiAction::Relationship { user, add } => self.relationship(user, add, "DM Channel"),
-            UiAction::Block(user) => self.api("block-user", reqwest::Method::PUT, format!("/users/@me/relationships/{user}"), Some(serde_json::json!({ "type": 2 }))),
+            UiAction::Block(user) => self.set_blocked(user, true),
             UiAction::Retry(ch) => self.retry_load(ch),
             UiAction::SaveEdit => self.save_edit(),
             UiAction::CancelEdit => self.editing = None,
@@ -1876,7 +1913,9 @@ impl RustCord {
                         ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
                     }
                     ui.add_space(16.0);
-                    if !cm.loading && cm.error.is_none() && viewport.top() < placeholder.height + 600.0 {
+                    let stand_ins = placeholder.height + 16.0;
+                    let near = older_near(viewport, stand_ins, content_h);
+                    if !cm.loading && cm.error.is_none() && older_turn(ui, ch, cm.list.first().map(|m| m.id), content_h - stand_ins, near) {
                         actions.push(UiAction::LoadOlder(ch));
                     }
                 } else if cm.loaded && channel.kind == channel_kind::DM {
@@ -2021,9 +2060,10 @@ impl RustCord {
                         self.scroll_restore.set(None);
                         ui.ctx().request_repaint();
                     } else if !restore_ready && cm.loaded && !cm.loading && !cm.from_cache {
-                        // Not loaded yet: older pages until it is (20 at most);
-                        // gone (deleted) or too far back: the bottom, as usual.
-                        if cm.has_more && pages < 20 && cm.list.first().is_some_and(|f| msg < f.id) {
+                        // Not loaded yet: older pages until it is (a few at
+                        // most, not half the history); gone (deleted) or too
+                        // far back: the bottom, as usual.
+                        if cm.has_more && pages < 3 && cm.list.first().is_some_and(|f| msg < f.id) {
                             actions.push(UiAction::LoadOlder(ch));
                             self.scroll_restore.set(Some((ch, msg, off, pages + 1)));
                         } else {
@@ -2762,7 +2802,8 @@ impl RustCord {
                 if m.kind == 24 {
                     return;
                 }
-                if resp.hovered() {
+                // (Fetched as you press, not at every name the pointer crosses.)
+                if super::pressed(resp) {
                     self.profiles_wanted.borrow_mut().push((m.author.id, m.guild_id));
                 }
                 if resp.clicked() {
@@ -2926,8 +2967,8 @@ impl RustCord {
                 if m.kind == 24 {
                     return;
                 }
-                // Hovering a name / avatar fetches the profile ahead of the click.
-                if resp.hovered() {
+                // (Fetched as you press, not at every name the pointer crosses.)
+                if super::pressed(resp) {
                     self.profiles_wanted.borrow_mut().push((m.author.id, m.guild_id));
                 }
                 if resp.clicked() {
@@ -5054,9 +5095,9 @@ impl RustCord {
                         .on_hover_cursor(CursorIcon::PointingHand);
                     if r.hovered() {
                         ui.painter().hline(r.rect.x_range(), r.rect.bottom() - 2.0, Stroke::new(1.0_f32, t.header_primary));
-                        if let Some(u) = &other {
-                            self.profiles_wanted.borrow_mut().push((u.id, None));
-                        }
+                    }
+                    if let Some(u) = other.as_ref().filter(|_| super::pressed(&r)) {
+                        self.profiles_wanted.borrow_mut().push((u.id, None));
                     }
                     if r.clicked() {
                         if let Some(u) = &other {
@@ -5175,6 +5216,22 @@ impl RustCord {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn older_messages_are_asked_for_when_you_near_them() {
+        let view = |top: f32| Rect::from_min_size(pos2(0.0, top), vec2(600.0, 700.0));
+        let stand_ins = 900.0;
+        // 50 messages 1200 px high: just opened, the view is at the bottom.
+        let content = stand_ins + 1200.0;
+        assert!(!older_near(view(content - 700.0), stand_ins, content));
+        assert!(older_near(view(content - 760.0), stand_ins, content));
+        // A long page: not before you near its top.
+        let content = stand_ins + 5000.0;
+        assert!(!older_near(view(content - 760.0), stand_ins, content));
+        assert!(older_near(view(stand_ins + 500.0), stand_ins, content));
+        // What's loaded doesn't fill the view: the next page is needed.
+        assert!(older_near(view(stand_ins + 300.0 - 700.0), stand_ins, stand_ins + 300.0));
+    }
 
     #[test]
     fn a_jump_from_the_bottom_keeps_the_target_in_view() {

@@ -90,7 +90,7 @@ impl RustCord {
                 let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
                 let inner = rect.shrink2(vec2(8.0, 1.0));
                 ui.painter().rect_filled(inner, 8.0, crate::ui::motion::mix(Color32::TRANSPARENT, t.bg_hover, crate::ui::motion::lit_if(&resp, resp.hovered())));
-                if resp.hovered() {
+                if super::pressed(&resp) {
                     self.profiles_wanted.borrow_mut().push((user.id, None));
                 }
                 let dim = status == "offline" && !resp.hovered();

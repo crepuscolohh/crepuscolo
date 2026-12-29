@@ -446,6 +446,8 @@ pub struct LocalPrefs {
     pub reduced_motion_sync: bool,
     /// People's Nitro display-name fonts (Accessibility → Display Name Styles).
     pub name_styles: bool,
+    /// "Don't show this again" in the warning before logging in (`ui/login.rs`).
+    pub login_warning_hidden: bool,
     /// Popouts, menus and dialogs ease in and out (see `ui/motion.rs`).
     pub open_animations: bool,
     // ---- Typing effects (RustCord's own; see ui/typing_fx.rs) ----
@@ -527,6 +529,7 @@ impl Default for LocalPrefs {
             // Off until switched on: it contacts RustCord's own server.
             share_rustcord: false,
             skin_tone: 0,
+            login_warning_hidden: false,
             minimize_to_tray: true,
             desktop_notifications: true,
             unread_badge: true,
@@ -1254,10 +1257,8 @@ impl RustCord {
         }
         self.profile = None;
         self.account_menu = Some(AccountMenu { pos: anchor, opened_frame: self.frame(), status_open: false, switch_open: false, orbs_open: false });
-        if let Some(me) = self.store.me.clone() {
-            if !self.profiles.contains_key(&(me.id, None)) {
-                self.backend.send(Command::FetchProfile { user: me.id, guild: None });
-            }
+        if let Some(me) = self.store.me_id() {
+            self.open_wants_profile(me, None);
         }
     }
 
@@ -1271,6 +1272,9 @@ impl RustCord {
         }
         if self.relationship_busy.len() == 3 {
             self.toast("Sending friend requests one at a time, so Discord doesn't flag your account.", false);
+        }
+        if add {
+            self.risky = Some((std::time::Instant::now(), crate::ui::login::Risky::FriendRequest));
         }
         self.backend.send(Command::Relationship { user, add, location });
     }
@@ -1339,9 +1343,7 @@ impl RustCord {
     // ---- profiles ---------------------------------------------------------
 
     pub fn open_profile(&mut self, user: User, guild: Option<Id>, pos: Pos2) {
-        if !self.profiles.contains_key(&(user.id, guild)) || self.profiles.get(&(user.id, guild)).is_some_and(|r| r.is_err()) {
-            self.backend.send(Command::FetchProfile { user: user.id, guild });
-        }
+        self.open_wants_profile(user.id, guild);
         // (A reply to their status left unfinished last time is forgotten.)
         self.ctx.data_mut(|d| d.remove::<String>(egui::Id::new(("status_reply", user.id.0))));
         self.profile = Some(ProfilePopout { user, guild, pos, opened_frame: self.frame(), dm_draft: String::new() });
@@ -1372,21 +1374,6 @@ impl RustCord {
             edited: None,
             shown: Default::default(),
         });
-    }
-
-    /// After login, quietly fetch what the pickers list (trending GIFs,
-    /// favourites, sticker use): the lists only, no pictures. Those load
-    /// when a picker is opened.
-    pub fn warm_up(&mut self) {
-        if self.gif_trending.is_none() {
-            self.backend.send(Command::FetchGifs(None));
-        }
-        // Favourite GIFs and sticker use, for the expression picker.
-        self.want_frecency();
-        // Your Discord settings (embeds, reactions, animated emoji…).
-        if !self.demo {
-            self.api_get_once("us:settings", "/users/@me/settings");
-        }
     }
 
     /// Run the debounced search once typing pauses.

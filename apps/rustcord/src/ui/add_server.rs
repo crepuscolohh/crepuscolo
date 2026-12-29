@@ -424,6 +424,7 @@ impl RustCord {
                     st.busy = true;
                     st.error = None;
                     let request = AddServerRequest::Join { code, input: st.invite.trim().to_string(), session: self.gateway_session.clone() };
+                    self.risky = Some((std::time::Instant::now(), super::login::Risky::Join));
                     self.backend.send(Command::AddServer { request, captcha: None });
                 }
                 None => st.error = Some("The invite is invalid or has expired.".into()),

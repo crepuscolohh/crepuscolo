@@ -39,6 +39,14 @@ pub struct LoginState {
     pub open_error: Option<String>,
     /// Where the login page goes: under the title bar and the notice bar.
     pub webview_rect: Option<egui::Rect>,
+    /// What stands in the login page's place until you go on to it. (Nothing
+    /// is asked of Discord before that.)
+    pub card: Option<crate::ui::login::Card>,
+    /// You've read the warning: the login page opens. Asked again at the next
+    /// visit to this screen.
+    pub go: bool,
+    /// Its "Don't show this again" is ticked.
+    pub hide_warning: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -268,6 +276,8 @@ pub struct RustCord {
     session: u64,
     /// The login page was opened by "Add an account" (closing it goes back).
     pub adding_account: bool,
+    /// The last thing you did that Discord has ended logins right after.
+    pub risky: Option<(Instant, crate::ui::login::Risky)>,
     /// The "Manage Accounts" window.
     pub manage_accounts: Option<crate::ui::switch_accounts::ManageAccounts>,
     /// Quick switcher ("Find or start a conversation").
@@ -694,6 +704,7 @@ impl RustCord {
             token: None,
             session: 0,
             adding_account: false,
+            risky: None,
             manage_accounts: None,
             switcher: None,
             login_view: None,
@@ -847,9 +858,11 @@ impl RustCord {
         }
         // Developer aid: with --demo, RUSTCORD_DEV_VIEW=login starts on the
         // login page (the demo account opens once a login completes); =login-done
-        // also completes one by itself 10 s after the page opens.
+        // also completes one by itself 10 s after the page opens; =login-warning
+        // never opens Discord's page, and nor does =login-ended, where Discord
+        // refuses the demo account's login moments after it starts.
         let dev = crate::diagnostics::dev_var("RUSTCORD_DEV_VIEW").unwrap_or_default();
-        if demo && (dev == "login" || dev == "login-done") {
+        if demo && (dev == "login" || dev == "login-done" || dev == "login-warning") {
             app.screen = Screen::Login;
         } else if demo {
             app.start_session(None, "demo".into());
@@ -1339,10 +1352,35 @@ impl RustCord {
             None => {
                 // The last account: what they all shared goes too (pictures,
                 // the provider players' sign-ins).
-                crate::cache::clear_shared();
+                // (The demo has no account: what's there is a real one's.)
+                if !self.demo {
+                    crate::cache::clear_shared();
+                }
                 self.token = None;
                 self.screen = Screen::Login;
             }
+        }
+    }
+
+    /// Discord ended the running session (its gateway or a request refused
+    /// the login): the account goes, and the login screen or a toast says so.
+    pub(crate) fn login_ended(&mut self, what: &str) {
+        // (Both may say so, one after the other.)
+        if self.token.is_none() {
+            return;
+        }
+        log::warn!("{what} (login {})", self.token.as_deref().map(crate::accounts::token_tag).unwrap_or_default());
+        let name = self.store.me.as_ref().map(|me| me.username.clone());
+        let after = crate::ui::login::Risky::behind(self.risky.take(), Instant::now());
+        // (Its gateway, if it still runs, stops too.)
+        self.backend.send(Command::Logout { done: None });
+        self.account_gone();
+        if self.screen == Screen::Login {
+            self.login.card = Some(crate::ui::login::Card::Ended { name, after });
+            self.login.go = false;
+        } else {
+            let whose = name.map_or("this".to_string(), |n| format!("{n}'s"));
+            self.toast(format!("Discord ended {whose} session. Look for an email from Discord before you log in again."), true);
         }
     }
 
@@ -1412,22 +1450,10 @@ impl RustCord {
                     log::error!("gateway: fatal: {e}");
                     self.conn = ConnState::Failed(e)
                 }
-                GatewayEvent::AuthFailed => {
-                    log::warn!("gateway: Discord rejected the session (login {})", self.token.as_deref().map(crate::accounts::token_tag).unwrap_or_default());
-                    let name = self.store.me.as_ref().map(|me| me.username.clone());
-                    self.account_gone();
-                    let text = match name {
-                        Some(n) => format!("Discord ended {n}'s session. Log in again."),
-                        None => "Discord ended this session. Log in again.".to_string(),
-                    };
-                    if self.screen == Screen::Login {
-                        self.login.notice = Some(text);
-                    } else {
-                        self.toast(text, true);
-                    }
-                }
+                GatewayEvent::AuthFailed => self.login_ended("gateway: Discord rejected the session"),
                 GatewayEvent::Dispatch { name, data } => self.handle_dispatch(&name, data),
             },
+            Event::LoginRefused => self.login_ended("http: Discord refused the login"),
             Event::Messages { channel, before, result } => match result {
                 Ok(msgs) => {
                     // History has no member objects: ask the gateway for the
@@ -1445,11 +1471,9 @@ impl RustCord {
                     if let Some((c, msg, attempt)) = self.pending_jump.filter(|(c, _, _)| *c == channel) {
                         self.jump_to_message(c, msg, attempt);
                     }
-                    // Like Discord, keep at least today's messages: load older
-                    // pages until the oldest is from before midnight.
-                    self.load_until_today(channel);
-                    // Once that settles, keep the newest messages (all of
-                    // today's) on disk for the next time.
+                    // (Older pages come as you scroll up to them, never by
+                    // themselves.) The newest messages are kept on disk for
+                    // the next time.
                     if let (false, Some(account)) = (self.demo, self.account) {
                         if let Some(cm) = self.store.messages.get(&channel).filter(|cm| !cm.loading) {
                             crate::cache::save_messages(account, channel, &cm.list);
@@ -1771,7 +1795,6 @@ impl RustCord {
                     });
                     self.backend.send(crate::backend::Command::RpcUser(user));
                 }
-                self.api_get_once("us:settings", "/users/@me/settings");
                 self.start_registry(false);
                 self.rpc_sent = None;
                 // (A new session starts with a bare presence: Spotify is told again.)
@@ -1792,12 +1815,7 @@ impl RustCord {
                     self.backend.send(Command::SubscribeGuild(guild));
                 }
                 self.dev_view_after_ready();
-                self.warm_up();
                 self.voice_after_ready();
-                // Your own card (account menu, popouts) opens complete.
-                if let (Some(me), false) = (self.store.me_id(), self.demo) {
-                    self.want_profile(me, None);
-                }
                 if !self.demo {
                     self.remember_account();
                 }
@@ -3003,6 +3021,16 @@ impl RustCord {
         self.api_results.remove(tag)
     }
 
+    /// A profile that is opened: asked for unless it's here or on its way,
+    /// and once more if it couldn't be had last time.
+    pub fn open_wants_profile(&mut self, user: Id, guild: Option<Id>) {
+        if self.profiles.get(&(user, guild)).is_some_and(|r| r.is_err()) {
+            self.profiles.remove(&(user, guild));
+            self.profile_requested.remove(&(user, guild));
+        }
+        self.want_profile(user, guild);
+    }
+
     pub fn want_profile(&mut self, user: Id, guild: Option<Id>) {
         if self.profiles.contains_key(&(user, guild)) || !self.profile_requested.insert((user, guild)) {
             return;
@@ -3044,7 +3072,7 @@ impl RustCord {
         }
         if let Some(msg) = self.store.mark_read(ch) {
             self.last_ack = Some(Instant::now());
-            self.backend.send(Command::Ack { channel: ch, msg });
+            self.backend.send(Command::Ack { channel: ch, msg, now: true });
         }
     }
 
@@ -3070,7 +3098,7 @@ impl RustCord {
         }
         if let Some(msg) = self.store.mark_read(ch) {
             self.last_ack = Some(Instant::now());
-            self.backend.send(Command::Ack { channel: ch, msg });
+            self.backend.send(Command::Ack { channel: ch, msg, now: false });
             crate::tray::seen(ch);
         }
     }
@@ -3121,17 +3149,6 @@ impl RustCord {
         } else {
             self.pending_jump = None;
             self.toast("Couldn't find that message (it may have been deleted).", false);
-        }
-    }
-
-    /// Load older pages until the channel's oldest loaded message is from
-    /// before local midnight. Bounded to 4 pages: opening busy channels must
-    /// not page through history on its own (Discord's anti-spam counts it).
-    fn load_until_today(&mut self, channel: Id) {
-        let Some(cm) = self.store.messages.get(&channel) else { return };
-        let today = crate::store::today_start_id();
-        if cm.has_more && cm.error.is_none() && cm.list.len() < 200 && cm.list.first().is_some_and(|m| m.id >= today) {
-            self.load_older(channel);
         }
     }
 
@@ -3586,9 +3603,22 @@ impl RustCord {
         }
         if self.screen != Screen::Login {
             self.retire_login_view();
+            (self.login.card, self.login.go, self.login.hide_warning) = (None, false, false);
+            self.login.webview_rect = None;
+            return;
+        }
+        // (The page would cover the warning.)
+        if self.login.card.is_some() {
+            self.retire_login_view();
             return;
         }
         let Some(rect) = self.login.webview_rect else { return };
+        // Dev aid (demo only): these go on to the demo account without
+        // opening Discord's page.
+        if self.demo && matches!(crate::diagnostics::dev_var("RUSTCORD_DEV_VIEW").as_deref(), Ok("login-warning" | "login-ended")) {
+            self.login_with_token("demo".into());
+            return;
+        }
         let ppp = self.ctx.pixels_per_point();
         let Some(v) = &self.login_view else {
             match crate::login_view::LoginView::open(frame, &self.ctx, rect, ppp, self.theme.bg_tertiary) {
@@ -4168,6 +4198,10 @@ impl eframe::App for RustCord {
         if self.zoom_unsaved.take().is_some() {
             self.save_prefs();
         }
+        // What you read in the last seconds is marked read too.
+        let (done, sent) = std::sync::mpsc::channel();
+        self.backend.send(Command::AckRest { done });
+        let _ = sent.recv_timeout(Duration::from_millis(800));
     }
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
@@ -4259,7 +4293,7 @@ impl eframe::App for RustCord {
         if !wanted.is_empty() {
             self.backend.send(Command::FetchApps(wanted));
         }
-        // Profiles hovered this frame: fetch ahead of the click.
+        // Profiles pressed (or shown) this frame: fetch ahead of the click.
         let hovered: Vec<(Id, Option<Id>)> = self.profiles_wanted.borrow_mut().drain(..).collect();
         for (user, guild) in hovered {
             self.want_profile(user, guild);

@@ -877,6 +877,34 @@ async fn live_script(em: Emitter, ids: Arc<IdGen>, state: Arc<DemoState>) {
     }
 }
 
+/// The request (or gateway message) a real session would send Discord for
+/// `cmd`. The demo sends nothing and logs these instead (`RUST_LOG=debug`), so
+/// what the app asks for by itself can be counted without an account.
+fn asks_discord(cmd: &Command) -> Option<String> {
+    Some(match cmd {
+        Command::Api { method, path, .. } => format!("{method} {path}"),
+        Command::FetchMessages { channel, before } => format!("GET messages of {channel}{}", if before.is_some() { ", an older page" } else { "" }),
+        Command::FetchProfile { user, .. } => format!("GET profile of {user}"),
+        Command::FetchGuildProfile(guild) => format!("GET server profile of {guild}"),
+        Command::FetchGifs(query) => format!("GET {}", if query.is_some() { "a GIF search" } else { "trending GIFs" }),
+        Command::FetchPins(channel) => format!("GET pins of {channel}"),
+        Command::FetchApps(ids) => format!("GET {} applications", ids.len()),
+        Command::FetchMentions => "GET mentions".into(),
+        Command::FetchRequestPreviews(_) => "GET message request previews".into(),
+        Command::FetchQuests | Command::FetchShop | Command::FetchNitro => "GET a shop page".into(),
+        Command::Ack { channel, .. } | Command::AckManual { channel, .. } => format!("POST read mark of {channel}"),
+        Command::AckBulk(_) => "POST read marks".into(),
+        Command::SetStatus { .. } => "GET and PATCH status".into(),
+        Command::Typing(channel) => format!("POST typing in {channel}"),
+        Command::Relationship { user, .. } => format!("PUT or DELETE relationship with {user}"),
+        Command::SendFriendRequest(_) => "POST friend request".into(),
+        Command::Ignore { user, .. } => format!("PUT or DELETE ignore of {user}"),
+        Command::RequestMembers { .. } | Command::SearchMembers { .. } => "gateway: members".into(),
+        Command::SubscribeMembers { .. } | Command::SubscribeGuild(_) => "gateway: subscription".into(),
+        _ => return None,
+    })
+}
+
 pub async fn run(mut rx: UnboundedReceiver<Command>, em: Emitter) {
     let ids = Arc::new(IdGen(AtomicU64::new(0)));
     let state = Arc::new(DemoState::default());
@@ -887,6 +915,17 @@ pub async fn run(mut rx: UnboundedReceiver<Command>, em: Emitter) {
     let mut world = crate::demo_api::World::new(&ready()["guilds"][0], &INTERESTED);
 
     while let Some(cmd) = rx.recv().await {
+        // (The pretend API answers a block as Discord does.)
+        let cmd = match cmd {
+            Command::Block { tag, user, on } => {
+                let (method, body) = if on { (reqwest::Method::PUT, Some(json!({ "type": 2 }))) } else { (reqwest::Method::DELETE, None) };
+                Command::Api { tag, method, path: format!("/users/@me/relationships/{user}"), body }
+            }
+            cmd => cmd,
+        };
+        if let Some(asks) = asks_discord(&cmd) {
+            log::debug!("demo: would ask Discord: {asks}");
+        }
         if let Command::Api { tag, method, path, body } = &cmd {
             let around = crate::demo_api::Around {
                 me: ME,
@@ -915,6 +954,14 @@ pub async fn run(mut rx: UnboundedReceiver<Command>, em: Emitter) {
                 if !started {
                     started = true;
                     tokio::spawn(live_script(em.clone(), ids.clone(), state.clone()));
+                    // (Dev aid: Discord ends the first login, see `RustCord::new`.)
+                    if crate::diagnostics::dev_var("RUSTCORD_DEV_VIEW").as_deref() == Ok("login-ended") {
+                        let em = em.clone();
+                        tokio::spawn(async move {
+                            sleep(Duration::from_secs(3)).await;
+                            em.emit(Event::LoginRefused);
+                        });
+                    }
                 }
             }
             Command::FetchMessages { channel, before } => {
@@ -1265,6 +1312,8 @@ pub async fn run(mut rx: UnboundedReceiver<Command>, em: Emitter) {
             | Command::Token(_)
             | Command::SubscribeGuild(_)
             | Command::Logout { .. }
+            | Command::Block { .. }
+            | Command::AckRest { .. }
             | Command::EndSession { .. }
             | Command::Ack { .. }
             | Command::AckManual { .. } => {}

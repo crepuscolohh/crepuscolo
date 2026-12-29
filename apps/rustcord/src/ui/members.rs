@@ -120,7 +120,7 @@ impl RustCord {
                         // Nameplate under the row; filled in once the name's width is known.
                         let plate_slot = ui.painter().add(egui::Shape::Noop);
                         ui.painter().rect_filled(inner, 6.0, crate::ui::motion::mix(Color32::TRANSPARENT, t.bg_hover, crate::ui::motion::lit_if(&resp, resp.hovered())));
-                        if resp.hovered() {
+                        if super::pressed(&resp) {
                             self.profiles_wanted.borrow_mut().push((user.id, Some(gid)));
                         }
                         // Discord: an offline member's whole row (avatar, name, tags)

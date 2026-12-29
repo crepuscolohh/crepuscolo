@@ -212,7 +212,7 @@ impl Http {
         if spotify["show_activity"].as_bool() == Some(false) || spotify["revoked"].as_bool() == Some(true) {
             return Ok(None);
         }
-        Ok(self.spotify_token().await.ok().map(|(_, token)| token))
+        Ok(Some(self.spotify_token().await?.1))
     }
 
     /// What your Spotify is playing right now (Spotify's Web API "currently playing"

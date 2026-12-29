@@ -1001,6 +1001,7 @@ impl RustCord {
         });
         let name = self.add_friend_input.trim().to_string();
         if send && !name.is_empty() {
+            self.risky = Some((std::time::Instant::now(), super::login::Risky::FriendRequest));
             self.backend.send(crate::backend::Command::SendFriendRequest(name));
         }
     }
