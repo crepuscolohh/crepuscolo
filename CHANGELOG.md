@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.1 — 29 December 2026
+
+Crepuscolo keeps what Discord gives it, waits when Discord says so, and stops repeating itself.
+
+> [!WARNING]
+> **Discord can suspend accounts that use Crepuscolo, and a second account has now had the same problem.** These are
+> real mistakes, now fixed, but we don't know if they had anything to do with it. They were tested with automated tests
+> and in the demo, not with a real account. Don't use Crepuscolo with an account you can't afford to lose.
+
+**Fixed: what Discord sees**
+
+- The cookies by which Discord recognises your PC were thrown away after every login and every start, so you looked like
+  a new device each time. They're kept now, and the login page and the app share them
+- When Discord asked to wait more than a minute, Crepuscolo tried again after 60 seconds. Now it sends nothing until the
+  time is up, and tells you how long that is
+- Requests without content left out the line that says so
+- With a broken Spotify connection, Crepuscolo asked Discord for a new Spotify token every few seconds, without end.
+  Now it waits 10 minutes, or until you reconnect Spotify
+- Opening the server tag list asked about all your servers at once. Now it asks about the ones you can see, one at a time
+
+**Fixed: Linux**
+
+- Opening the login page could close Crepuscolo when it was started without `WAYLAND_DISPLAY` in a Wayland session
+
+**Good to know**
+
+- If Discord has already refused your account's logins from Crepuscolo, don't keep trying here: use discord.com or
+  Discord's own app
+- The device cookies are kept in `device.json` in Crepuscolo's settings folder. They can't log anyone in
+- On Windows this version is built and tested automatically, but nobody has tried its login page by hand
+- To update, install this version over the old one. Your settings and login stay
+
+**Which file?** `.deb` for Debian, Ubuntu, Mint and Zorin; `.tar.gz` for any other Linux; `CrepuscoloSetup-…-linux-x86_64`
+for an installer with a window on Linux; `CrepuscoloSetup-….exe` for Windows. Each has its `.sha256`.
+
 ## 0.6.0 — 29 December 2026
 
 A new look: one frame, one page, and red only where it means something.

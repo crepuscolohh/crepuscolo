@@ -14,7 +14,7 @@ body:
     attributes:
       label: Crepuscolo version
       description: Shown in Settings → About.
-      placeholder: "0.6.0"
+      placeholder: "0.6.1"
     validations:
       required: true
 
