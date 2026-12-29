@@ -1,4 +1,6 @@
 Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+Copyright 2020 The MuseoModerno Project Authors (https://github.com/Omnibus-Type/MuseoModerno)
+Portions Copyright 2025 Discord Inc.
 
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

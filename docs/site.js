@@ -1,212 +1,168 @@
-// Three things: the evening at the top follows the scroll, the page speaks
-// English or Italian, and the downloads point at the newest release.
+// The page works without this file. It adds Italian, the theme switcher, the
+// copy buttons, and links to the newest release.
 
 const $ = (q, el = document) => el.querySelector(q);
 const $$ = (q, el = document) => [...el.querySelectorAll(q)];
-const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
-/* ---- The evening ---- */
+/* ---- Themes ---- */
 
-const stage = $('.stage'), scene = $('.scene'), sky = $$('.sky'), shots = $$('.shots img'), names = $$('.themes button');
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-// How much of the scroll lifts the window, and how much each theme takes (in screens).
-const RISE = 0.6, STEP = 0.48;
-let picked = 0;
-
-// The window waits just below the text, however long that is.
-function place() {
-  const intro = $('.intro'), room = innerWidth > 680 ? 34 : 112;
-  scene.style.setProperty('--peek', `${Math.max(innerHeight * 0.64, intro.offsetTop + intro.offsetHeight + room)}px`);
-}
-
-const stars = $('.stars');
-{
-  // The same sky on every visit.
-  let n = 7;
-  const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
-  const dots = Array.from({ length: 130 }, () => {
-    const y = rnd() ** 1.5 * 82, size = rnd() < 0.12 ? 1.5 : 0.9;
-    return `<circle cx="${(rnd() * 100).toFixed(2)}%" cy="${y.toFixed(2)}%" r="${size}" opacity="${(0.35 + rnd() * 0.6).toFixed(2)}"/>`;
-  });
-  stars.innerHTML = `<svg width="100%" height="100%" fill="#fff">${dots.join('')}</svg>`;
-}
-
-function light(rise, s) {
-  scene.style.setProperty('--rise', rise);
-  scene.style.setProperty('--s', s);
-  scene.classList.toggle('gone', rise > 0.7);
-  scene.classList.toggle('up', rise > 0.7);
-  for (let i = 0; i < sky.length; i++) {
-    for (const layer of [sky[i], shots[i]]) {
-      layer.style.opacity = i ? clamp(s - i + 1) : 1;
-      // (What the next one covers is hidden, or its colour shows at the edges.)
-      layer.style.visibility = s >= i + 1 || s <= i - 1 ? 'hidden' : 'visible';
-    }
-  }
-  stars.style.opacity = clamp((s - 1) / 2) * 0.9;
-  // The moon comes up red behind the window, then climbs and pales.
-  const up = clamp(s - 1), high = clamp((s - 2) / 2);
-  const moon = $('.moonrise');
-  moon.style.opacity = clamp((s - 1) * 4);
-  // (On a narrow screen it stays low, clear of the header.)
-  moon.style.transform = innerWidth > 860 ? `translate(${high * 60}%, ${20 - up * 72 - high * 22}%)` : `translate(${high * 60}%, ${20 - up * 72}%)`;
-  moon.style.setProperty('--moon', `color-mix(in srgb, #f3e6d2 ${Math.round(high * 100)}%, #c3201a)`);
-  const now = Math.round(s);
-  names.forEach((b, i) => b.setAttribute('aria-pressed', i === now));
-}
-
-function follow() {
-  $('.top').classList.toggle('scrolled', scrollY > (still.matches ? 40 : stage.offsetHeight - innerHeight - 40));
-  if (still.matches) return light(1, picked);
-  const y = clamp(scrollY - stage.offsetTop, 0, stage.offsetHeight) / innerHeight;
-  const t = clamp((y - RISE) / STEP, 0, 4);
-  // Each theme rests a moment before the next one comes in.
-  const step = Math.floor(t), part = clamp((t - step - 0.3) / 0.55);
-  light(clamp(y / RISE), Math.min(4, step + part * part * (3 - 2 * part)));
-}
-
+const shots = $$('.shots img'), names = $$('.themes button');
 names.forEach((b, i) => b.addEventListener('click', () => {
-  picked = i;
-  if (still.matches) return follow();
-  scrollTo({ top: stage.offsetTop + (RISE + STEP * (i + (i ? 0.02 : 0))) * innerHeight });
+  names.forEach((n, j) => n.setAttribute('aria-pressed', i === j));
+  shots.forEach((s, j) => s.classList.toggle('on', i === j));
+  $('.shots').style.setProperty('--glow', b.dataset.glow);
 }));
 
-let asked = false;
-const ask = () => { if (!asked) { asked = true; requestAnimationFrame(() => { asked = false; follow(); }); } };
-addEventListener('scroll', ask, { passive: true });
-addEventListener('resize', () => { place(); ask(); });
-document.fonts.ready.then(place);
-still.addEventListener('change', ask);
-follow();
+/* ---- Menu on a phone ---- */
 
-/* ---- The channel list: unread until you've been there ---- */
-
-const rooms = $$('.channels a').map(a => [a, $(a.getAttribute('href'))]);
-rooms.forEach(([a]) => a.classList.add('unread'));
-function read() {
-  let here = null;
-  for (const [a, room] of rooms) {
-    const { top, bottom } = room.getBoundingClientRect();
-    if (top < innerHeight * 0.55) a.classList.remove('unread');
-    if (top < innerHeight * 0.55 && bottom > 120) here = a;
-  }
-  for (const [a] of rooms) {
-    a.classList.toggle('here', a === here);
-    a === here ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
-  }
-}
-addEventListener('scroll', read, { passive: true });
-read();
+$('#links').addEventListener('click', e => { if (e.target.closest('a')) $('#links').hidePopover?.(); });
 
 /* ---- Copy ---- */
 
 $$('.copy').forEach(b => b.addEventListener('click', async () => {
-  const code = $('code', b.parentElement).cloneNode(true);
-  $$('samp', code).forEach(s => s.remove());
-  try {
-    await navigator.clipboard.writeText(code.textContent.trim());
-    b.textContent = say('copied');
-  } catch {
-    b.textContent = say('copyFailed');
-  }
-  setTimeout(() => { b.textContent = say('copy'); }, 1800);
+  let done = 'copied';
+  try { await navigator.clipboard.writeText($('.cmd', b.parentElement).textContent); } catch { done = 'copyFailed'; }
+  b.textContent = say(done);
+  clearTimeout(b.timer);
+  b.timer = setTimeout(() => { b.textContent = say('copy'); }, 1800);
 }));
 
-/* ---- English and Italian ---- */
+/* ---- This computer ---- */
 
-const IT = {
-  skip: 'Vai alle funzioni',
-  'nav.features': 'Funzioni', 'nav.privacy': 'Privacy', 'nav.download': 'Scarica',
-  'hero.title': 'Discord, dopo il tramonto.',
-  'hero.lead': 'Crepuscolo è un client Discord nativo per Linux e Windows. È scritto in Rust, senza Electron, e si usa come il Discord che conosci.',
-  'hero.download': 'Scarica', 'hero.source': 'Leggi il codice sorgente',
-  'hero.note': 'Non è ufficiale. Discord può sospendere gli account che lo usano: <a href="#risk">leggi prima qui</a>.',
-  'themes.label': 'Temi', 'themes.caption': 'Cinque temi colorati di Discord, come li mostra Crepuscolo.',
-  'features.title': 'Tutto è dove l’hai lasciato.',
-  'features.lead': 'La disposizione, le icone e i menu di Discord, disegnati in modo nativo. Un solo colore d’accento, preso dal tuo tema, e animazioni brevi che puoi disattivare.',
-  'ch.chat': 'chat', 'ch.servers': 'server', 'ch.calls': 'chiamate',
-  'chat.title': 'Chat',
-  'chat.1': 'Risposte, modifiche, reazioni, sondaggi, thread e forum. Messaggi vocali, da registrare e da ascoltare. Comandi slash e selettori per emoji, GIF e sticker.',
-  'chat.2': 'Ogni canale conserva la sua bozza, e la posta in arrivo raccoglie i messaggi non letti, le menzioni e ciò che hai salvato per dopo.',
-  'servers.title': 'Server',
-  'servers.1': 'Scoprine di nuovi, rispondi alle domande quando entri, poi scegli canali e ruoli.',
-  'servers.2': 'Crea, modifica, avvia e termina gli eventi, anche quelli che si ripetono ogni settimana.',
-  'calls.title': 'Chiamate',
-  'calls.1': 'Soppressione del rumore, cancellazione dell’eco, un volume per ogni persona e la crittografia end-to-end di Discord. Videocamera, canali stage e condivisione dello schermo fino a 60 fps.',
-  'calls.2': '«Play Sounds in My Voice» manda la soundboard insieme al microfono, così la sente anche chi l’ha abbassata.',
-  'plugins.1': 'Ce ne sono 60 già inclusi, molti dei quali sono versioni native di plugin famosi di Vencord. Tieni leggibili i messaggi eliminati, togli i tracker dai link che mandi o salva le risposte che scrivi spesso.',
-  'plugins.2': 'Funzionano anche i temi di Vencord e BetterDiscord: ne riprende i colori, non la disposizione.',
-  'linux.1': 'Crepuscolo nasce e si usa su Linux. Parte all’accesso, conserva la sessione nel portachiavi del desktop e, su Wayland, condivide lo schermo con la finestra del tuo desktop.',
-  'linux.2': 'La versione Windows viene dallo stesso codice e supera gli stessi test, ma è meno usata ogni giorno.',
-  'privacy.title': 'Il tuo accesso resta tra te e Discord.',
-  'privacy.1t': 'La pagina di accesso è di Discord', 'privacy.1': 'Accedi sulla pagina di Discord, in un browser incorporato che si chiude appena sei dentro.',
-  'privacy.2t': 'Nel tuo portachiavi', 'privacy.2': 'La sessione è salvata nel portachiavi del desktop o in Gestione credenziali di Windows, e viene mandata solo a Discord.',
-  'privacy.3t': 'Nessuna telemetria', 'privacy.3': 'Crepuscolo non ha un server suo e non chiama gli indirizzi di tracciamento di Discord. <a href="https://github.com/crepuscolohh/crepuscolo#privacy-and-security">Guarda a cosa si collega</a>.',
-  'privacy.4t': 'Compilato in pubblico', 'privacy.4': 'GitHub compila e prova ogni file a partire dal codice pubblico. Ognuno ha un checksum, così puoi controllare ciò che hai scaricato:',
-  'risk.title': 'Discord può sospenderti l’account per questo.',
-  'risk.1': 'È già successo. A dicembre 2026 un account usato con Crepuscolo è stato sospeso per attività sospetta. Poi è stato ripristinato, ma Discord rifiuta ancora i suoi accessi da Crepuscolo, e non sappiamo di preciso che cosa l’abbia causato.',
-  'risk.2': 'Crepuscolo non è ufficiale e i client di terze parti violano i Termini di servizio di Discord. Non usarlo con un account che non puoi permetterti di perdere.',
-  'risk.3': 'Per dare un’occhiata senza account, avvia la demo. Server e persone sono inventati, e non accede mai a Discord.',
-  'download.title': 'Scarica Crepuscolo', 'download.tar': 'Altre distribuzioni Linux', 'download.setup': 'Linux, con installer', 'download.exe': 'Windows 10 e 11',
-  'download.note': 'Per PC Intel e AMD a 64 bit. Crepuscolo non si aggiorna da solo: per aggiornarlo, installa la nuova versione sopra la vecchia. L’installer per Windows non è firmato, quindi SmartScreen può avvisarti: scegli «Ulteriori informazioni», poi «Esegui comunque».',
-  'download.all': 'Tutte le versioni, i checksum e le note di rilascio',
-  'footer.links': 'Collegamenti', 'footer.changelog': 'Novità', 'footer.issues': 'Segnala un problema', 'footer.license': 'Licenza',
-  'footer.rustcord': 'Crepuscolo è una versione modificata di <a href="https://github.com/VRonGitHub/RustCord">RustCord</a> di VRonGitHub, che non c’entra con questo progetto. È gratuito per usi non commerciali, con licenza PolyForm Noncommercial.',
-  'footer.discord': 'Non è realizzato né approvato da Discord. Il nome e la grafica di Discord appartengono a Discord Inc.',
-  copy: 'Copia', copied: 'Copiato', copyFailed: 'Copia non riuscita',
-};
-const EN = { copy: 'Copy', copied: 'Copied', copyFailed: 'Couldn’t copy', title: document.title };
-$$('[data-i18n]').forEach(el => { EN[el.dataset.i18n] ??= el.innerHTML; });
-$$('[data-i18n-label]').forEach(el => { EN[el.dataset.i18nLabel] ??= el.getAttribute('aria-label'); });
-IT.title = 'Crepuscolo, un client Discord nativo per Linux e Windows';
-
-let lang = 'en';
-const say = key => (lang === 'it' ? IT : EN)[key] ?? EN[key];
-function speak(to) {
-  lang = to;
-  document.documentElement.lang = to;
-  document.title = say('title');
-  $$('[data-i18n]').forEach(el => { el.innerHTML = say(el.dataset.i18n); });
-  $$('[data-i18n-label]').forEach(el => { el.setAttribute('aria-label', say(el.dataset.i18nLabel)); });
-  const b = $('.lang');
-  b.hidden = false;
-  b.textContent = to === 'it' ? 'English' : 'Italiano';
-  b.lang = to === 'it' ? 'en' : 'it';
-  place();
-}
-const saved = (() => { try { return localStorage.getItem('lang'); } catch { return null; } })();
-speak(saved ?? (navigator.language?.toLowerCase().startsWith('it') ? 'it' : 'en'));
-$('.lang').addEventListener('click', () => {
-  speak(lang === 'it' ? 'en' : 'it');
-  try { localStorage.setItem('lang', lang); } catch { /* private window: only for this visit */ }
-});
-
-/* ---- Downloads ---- */
-
-// The one for this computer comes first.
-const os = /Windows/.test(navigator.userAgent) ? 'windows' : /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? 'linux' : null;
-const mine = os && $(`.download li[data-os=${os}]`);
+const os = /Windows/.test(navigator.userAgent) ? 'windows' : /Linux|X11/.test(navigator.userAgent) && !/Android|CrOS/.test(navigator.userAgent) ? 'linux' : null;
+const mine = os && $(`.files li[data-os=${os}]`);
 if (mine) {
   mine.classList.add('yours');
   mine.parentElement.prepend(mine);
 }
 
+/* ---- English and Italian ---- */
+
+const IT = {
+  title: 'Crepuscolo, un client Discord nativo per Linux e Windows',
+  skip: 'Vai al contenuto',
+  'nav.main': 'Principale', 'nav.features': 'Funzioni', 'nav.privacy': 'Privacy', 'nav.news': 'Novità', 'nav.download': 'Scarica',
+  'hero.title': 'Discord,<br>dopo il tramonto.',
+  'hero.lead': 'Un client Discord nativo per Linux e Windows, scritto in Rust. Niente Electron e niente da imparare da capo.',
+  get: 'Scarica', 'get.linux': 'Scarica per Linux', 'get.windows': 'Scarica per Windows',
+  'hero.source': 'Leggi il codice sorgente',
+  'hero.note': 'Non è ufficiale. Discord può sospendere gli account che lo usano: <a href="#risk">leggi prima qui</a>.',
+  'light.title': 'Un programma, non un browser.',
+  'light.sub': 'L’app di Discord gira su Electron, che si porta dietro un’intera copia di Chromium. Crepuscolo è un solo programma nativo che disegna da sé la propria finestra.',
+  'light.1t': 'Download', 'light.1': 'per il pacchetto .deb',
+  'light.2t': 'Processi', 'light.2': 'oltre ai piccoli programmi che servono per i video e per l’accesso',
+  'light.3t': 'Plugin', 'light.3': 'già inclusi, ognuno con le sue impostazioni',
+  'light.4t': 'Temi colorati', 'light.4': 'le sfumature di Discord, su tutta la finestra',
+  'calls.title': 'Una soundboard che sentono tutti.',
+  'calls.sub': 'Attiva «Play Sounds in My Voice» e i tuoi suoni escono insieme al microfono, così li sente anche chi ha abbassato la soundboard.',
+  'calls.1': 'Soppressione del rumore e cancellazione dell’eco',
+  'calls.2': 'Un volume separato per ogni persona',
+  'calls.3': 'Videocamera, canali stage e condivisione dello schermo fino a 60 fps',
+  'calls.4': 'La crittografia end-to-end di Discord',
+  'themes.title': 'Rosso, finché non cambi idea.',
+  'themes.sub': 'Puoi scegliere tra 24 temi colorati di Discord. Questi sono cinque, sulla stessa chat.',
+  'themes.label': 'Temi',
+  'features.title': 'Tutto è dove l’hai lasciato.',
+  'features.sub': 'La disposizione, le icone e i menu di Discord, con animazioni brevi che puoi disattivare.',
+  'chat.title': 'Chat', 'chat.text': 'Risposte, reazioni, sondaggi, thread e forum. Messaggi vocali, comandi slash e una bozza conservata per ogni canale.',
+  'servers.title': 'Server', 'servers.text': 'Scoprine di nuovi, scegli canali e ruoli e crea eventi, anche quelli che si ripetono ogni settimana.',
+  'friends.title': 'Amici', 'friends.text': 'Messaggi diretti e gruppi, profili, stati, Rich Presence e Spotify, e una posta in arrivo per ciò che ti sei perso.',
+  'plugins.text': 'Versioni native di plugin famosi di Vencord. Tieni leggibili i messaggi eliminati, togli i tracker dai link, salva le risposte che scrivi spesso.',
+  'privacy.title': 'Il tuo accesso resta tra te e Discord.',
+  'privacy.check': 'Ogni file ha un checksum, così puoi controllare ciò che hai scaricato. Mettilo nella stessa cartella:',
+  'privacy.1': '<b>La pagina di accesso è di Discord.</b> Si apre in un browser incorporato che si chiude appena sei dentro.',
+  'privacy.2': '<b>Nel tuo portachiavi.</b> La sessione è salvata nel portachiavi del desktop o in Gestione credenziali di Windows, e viene mandata solo a Discord.',
+  'privacy.3': '<b>Nessuna telemetria.</b> Crepuscolo non ha un server suo e non chiama gli indirizzi di tracciamento di Discord. <a href="https://github.com/crepuscolohh/crepuscolo#privacy-and-security">Guarda a cosa si collega</a>.',
+  'privacy.4': '<b>Compilato in pubblico.</b> GitHub compila e prova ogni file a partire dal codice pubblico.',
+  'risk.title': 'Discord può sospenderti l’account per questo.',
+  'risk.1': 'È già successo. A dicembre 2026 un account usato con Crepuscolo è stato sospeso per attività sospetta. Poi è stato ripristinato, ma Discord rifiuta ancora i suoi accessi da Crepuscolo, e non sappiamo di preciso che cosa l’abbia causato.',
+  'risk.2': 'Crepuscolo non è ufficiale e i client di terze parti violano i Termini di servizio di Discord. Non usarlo con un account che non puoi permetterti di perdere.',
+  'risk.3': 'Per dare un’occhiata senza account, avvia la demo. Server e persone sono inventati, e non accede mai a Discord.',
+  'news.title': 'Le novità.', 'news.all': 'Tutte le versioni', 'news.notes': 'Note di rilascio',
+  'news.060t': 'Un nuovo aspetto', 'news.060': 'Una cornice, una pagina e il rosso solo dove significa qualcosa. Un solo pulsante, Tools, al posto di una fila di 17 icone.',
+  'news.051t': 'Un avviso prima dell’accesso', 'news.051': 'Crepuscolo spiega il rischio prima di aprire la pagina di accesso di Discord, e gli manda meno richieste.',
+  'news.050t': 'La prima versione pubblica', 'news.050': 'Basata su RustCord 0.4.43, con 60 plugin, eventi dei server, messaggi vocali e pacchetti per Linux.',
+  'download.title': 'Scarica Crepuscolo.', 'download.version': 'Versione', 'download.sub': 'Gratuito per usi non commerciali, su PC Intel e AMD a 64 bit.',
+  'download.tar': 'Altre distribuzioni Linux', 'download.setup': 'Linux, con installer', 'download.exe': 'Windows 10 e 11',
+  'download.linux': '<b>Linux.</b> Serve una distribuzione del 2022 o più recente. Installa il .deb dalla cartella in cui l’hai scaricato:',
+  'download.windows': '<b>Windows.</b> L’installer non è firmato, quindi SmartScreen può avvisarti: scegli «Ulteriori informazioni», poi «Esegui comunque». Questa versione è meno usata ogni giorno di quella per Linux.',
+  'download.update': '<b>Aggiornamenti.</b> Crepuscolo non si aggiorna da solo. Installa la nuova versione sopra la vecchia: impostazioni e accesso restano.',
+  'footer.links': 'Collegamenti', 'footer.risk': 'Prima di usarlo', 'footer.changelog': 'Registro delle modifiche', 'footer.issues': 'Segnala un problema', 'footer.license': 'Licenza',
+  'footer.rustcord': 'Una versione modificata di <a href="https://github.com/VRonGitHub/RustCord">RustCord</a> di VRonGitHub, che non c’entra con questo progetto. Gratuito per usi non commerciali, con licenza PolyForm Noncommercial.',
+  'footer.discord': 'Non è realizzato né approvato da Discord. Il nome e la grafica di Discord appartengono a Discord Inc.',
+  'footer.design': 'La grafica di questa pagina segue quella di <a href="https://rustcord.app/">rustcord.app</a>.',
+  'alt.window': 'Crepuscolo nel suo tema rosso: i canali di un server, una chat con messaggi formattati, codice e reazioni, e l’elenco dei membri',
+  'alt.calls': 'Una chiamata con la soundboard aperta e «Play Sounds in My Voice» attivo',
+  'alt.themes': 'Una chat in cui il granchio Ferris mostra la sua nuova immagine del profilo, nel tema scelto',
+  'alt.chat': 'Il selettore delle emoji, aperto sulle più usate',
+  'alt.servers': 'Gli eventi di un server: uno in corso e uno ogni venerdì',
+  'alt.friends': 'Un messaggio diretto con Ferris, accanto all’elenco delle conversazioni',
+  'alt.plugins': 'La pagina dei plugin nelle impostazioni, con MessageLogger e ClearURLs attivi',
+  copy: 'Copia', copied: 'Copiato', copyFailed: 'Copia non riuscita',
+};
+const EN = { title: document.title, 'get.linux': 'Download for Linux', 'get.windows': 'Download for Windows', copied: 'Copied', copyFailed: 'Couldn’t copy' };
+// Where a translation goes: the element's text, its aria-label or its alt.
+const SPOTS = [
+  ['data-i18n', el => el.innerHTML, (el, t) => { el.innerHTML = t; }],
+  ['data-i18n-label', el => el.getAttribute('aria-label'), (el, t) => el.setAttribute('aria-label', t)],
+  ['data-i18n-alt', el => el.alt, (el, t) => { el.alt = t; }],
+];
+const spots = visit => SPOTS.forEach(([name, read, write]) =>
+  $$(`[${name}]`).forEach(el => visit(el.getAttribute(name), () => read(el), t => write(el, t))));
+spots((key, read) => { EN[key] ??= read(); });
+if (os) $('[data-i18n=get]').dataset.i18n = `get.${os}`;
+
+let lang = 'en';
+const say = key => (lang === 'it' ? IT : EN)[key] ?? EN[key];
+const day = d => new Date(d).toLocaleDateString(lang === 'it' ? 'it' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+function speak(to) {
+  lang = to;
+  document.documentElement.lang = to;
+  document.title = say('title');
+  spots((key, read, write) => write(say(key)));
+  $$('time').forEach(t => { t.textContent = day(t.dateTime); });
+  const b = $('.lang'), other = to === 'it' ? ['en', 'English'] : ['it', 'Italiano'];
+  b.hidden = false;
+  [b.lang, $('span', b).textContent] = other;
+}
+const saved = (() => { try { return localStorage.getItem('lang'); } catch { return null; } })();
+speak(['it', 'en'].includes(saved) ? saved : navigator.language?.toLowerCase().startsWith('it') ? 'it' : 'en');
+$('.lang').addEventListener('click', () => {
+  speak(lang === 'it' ? 'en' : 'it');
+  try { localStorage.setItem('lang', lang); } catch { /* private window: only for this visit */ }
+});
+
+/* ---- The newest release ---- */
+
 // The links in the page are 0.6.0's. If there's something newer, use that.
 const KINDS = { deb: /_amd64\.deb$/, tar: /-linux-x86_64\.tar\.gz$/, setup: /^CrepuscoloSetup-.*-linux-x86_64$/, exe: /^CrepuscoloSetup-[\d.]+\.exe$/ };
 fetch('https://api.github.com/repos/crepuscolohh/crepuscolo/releases/latest')
   .then(r => r.ok ? r.json() : Promise.reject(r.status))
-  .then(({ tag_name, assets }) => {
-    $('[data-version]').textContent = tag_name.replace(/^v/, '');
+  .then(({ tag_name, html_url, published_at, assets }) => {
+    const version = tag_name.replace(/^v/, '');
+    $('[data-latest]').textContent = version;
     for (const [kind, name] of Object.entries(KINDS)) {
       const file = assets.find(a => name.test(a.name)), link = $(`[data-asset=${kind}]`);
       if (!file) continue;
+      const size = Math.round(file.size / 1e6);
       link.href = file.browser_download_url;
       $('.file', link).textContent = file.name;
-      $('.size', link).textContent = `${Math.round(file.size / 1e6)} MB`;
-      if (kind === 'deb') {
-        $$('[data-file=deb]').forEach(el => { el.textContent = file.name; });
-        $('[data-file=debsum]').textContent = `${file.name}.sha256`;
-      }
+      $('.size', link).textContent = `${size} MB`;
+      $$(`[data-sha=${kind}]`).forEach(a => { a.href = `${file.browser_download_url}.sha256`; });
+      $$(`[data-file=${kind}]`).forEach(el => { el.textContent = file.name; });
+      $$(`[data-size=${kind}]`).forEach(el => { el.textContent = size; });
     }
+    // A version this page doesn't know yet goes on top of the list.
+    if ($(`.timeline [data-version="${CSS.escape(version)}"]`)) return;
+    const first = $('.timeline li'), item = first.cloneNode(true);
+    item.dataset.version = version;
+    const time = $('time', item);
+    time.dateTime = published_at.slice(0, 10);
+    time.textContent = day(time.dateTime);
+    $('.when span', item).textContent = version;
+    $('h3', item).replaceWith(Object.assign(document.createElement('h3'), { textContent: `Crepuscolo ${version}` }));
+    $('div p', item).remove();
+    $('a', item).href = html_url;
+    first.before(item);
   })
   .catch(() => { /* offline or rate limited: the links in the page still work */ });
