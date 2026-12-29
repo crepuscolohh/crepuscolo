@@ -4,6 +4,10 @@
 
 The first public version of Crepuscolo, based on RustCord 0.4.43.
 
+> [!WARNING]
+> **Discord can suspend accounts that use Crepuscolo. It has already happened** to an account used with it in
+> December 2026. Don't use it with an account you can't afford to lose.
+
 **New since RustCord 0.4.43**
 
 - **Servers:** Discover, joining questions, Channels & Roles, Browse Channels, the Server Guide, server rules, and events
@@ -20,7 +24,8 @@ The first public version of Crepuscolo, based on RustCord 0.4.43.
 
 **Good to know**
 
-- Crepuscolo is unofficial, and third-party clients are against Discord's Terms of Service: use it at your own risk.
+- Crepuscolo is unofficial, not made or endorsed by Discord, and third-party clients are against Discord's Terms of
+  Service.
 - It doesn't update itself. To update, install the newer version over the old one.
 - The Windows version gets less everyday use than the Linux one. The installer isn't code-signed, so SmartScreen may warn
   you: More info → Run anyway.
