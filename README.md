@@ -12,7 +12,7 @@ No Electron and no browser engine: one small program that looks and works like D
 [![Windows build](https://github.com/crepuscolohh/crepuscolo/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/crepuscolohh/crepuscolo/actions/workflows/windows.yml)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-ed4245)](LICENSE)
 
-[Install](#install) · [Features](#features) · [Plugins and themes](#plugins-and-themes) · [Privacy](#privacy-and-security) · [Build](#build-from-source) · [FAQ](#faq) · [Changelog](CHANGELOG.md)
+[Website](https://crepuscolohh.github.io/crepuscolo/) · [Install](#install) · [Features](#features) · [Plugins and themes](#plugins-and-themes) · [Privacy](#privacy-and-security) · [Build](#build-from-source) · [FAQ](#faq) · [Changelog](CHANGELOG.md)
 
 <img src="docs/screenshots/chat.png" width="900" alt="Crepuscolo showing a server's chat, channel list and member list">
 
@@ -262,6 +262,7 @@ then makes `dist\CrepuscoloSetup-<version>.exe`.
 | `crates/voice` | Calls, camera and Go Live, with end-to-end encryption |
 | `crates/rencord` | Plugins and the theme translator |
 | `crates/vendor` | egui's renderer and text engine, patched so text looks as it does in Chrome |
+| `docs` | The website (GitHub Pages serves this folder) and the screenshots |
 | `packaging` | The Linux packages, and RustCord's macOS packaging (not used or tested here) |
 | `server` | RustCord's optional badge registry; Crepuscolo's builds don't use it |
 

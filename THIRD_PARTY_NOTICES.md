@@ -264,6 +264,8 @@ client uses from discord.com when it first starts, and keeps them on the user's 
 Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk),
 scaled and spaced for RustCord by the `build.py` beside it.
 
+The website in `docs/` uses copies of two of these fonts: Hanken Grotesk, and MuseoModerno (`dns6-Modern.otf` below).
+
 `apps/rustcord/fonts/dns/` holds the display-name fonts, renamed builds made for Discord:
 
 | File | Copyright |

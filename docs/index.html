@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crepuscolo, a native Discord client for Linux and Windows</title>
+<meta name="description" content="Crepuscolo is an unofficial Discord client for Linux and Windows, written in Rust: no Electron, 60 built-in plugins, calls, screen sharing and Discord's own themes.">
+<meta name="theme-color" content="#48288c">
+<link rel="canonical" href="https://crepuscolohh.github.io/crepuscolo/">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Crepuscolo">
+<meta property="og:description" content="A native Discord client for Linux and Windows, written in Rust. Unofficial.">
+<meta property="og:url" content="https://crepuscolohh.github.io/crepuscolo/">
+<meta property="og:image" content="https://crepuscolohh.github.io/crepuscolo/img/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/MuseoModerno.otf" as="font" type="font/otf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#features" data-i18n="skip">Skip to the features</a>
+
+<header class="top">
+  <a class="brand" href="#top"><img src="img/icon.svg" width="30" height="30" alt="">Crepuscolo</a>
+  <nav aria-label="Main">
+    <a href="#features" data-i18n="nav.features">Features</a>
+    <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
+    <a href="https://github.com/crepuscolohh/crepuscolo">GitHub</a>
+    <button type="button" class="lang" hidden></button>
+    <a class="get" href="#download" data-i18n="nav.download">Download</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="stage" aria-label="Crepuscolo">
+  <div class="scene">
+    <div class="sky sunset"></div>
+    <div class="sky dusk"></div>
+    <div class="sky moon"></div>
+    <div class="sky twilight"></div>
+    <div class="sky midnight"></div>
+    <div class="stars" aria-hidden="true"></div>
+
+    <div class="intro">
+      <h1 data-i18n="hero.title">Discord, after sunset.</h1>
+      <p class="lead" data-i18n="hero.lead">Crepuscolo is a native Discord client for Linux and Windows. It’s written in Rust, without Electron, and you use it like the Discord you know.</p>
+      <p class="actions">
+        <a class="button" href="#download" data-i18n="hero.download">Download</a>
+        <a class="plain" href="https://github.com/crepuscolohh/crepuscolo" data-i18n="hero.source">Read the source code</a>
+      </p>
+      <p class="note" data-i18n="hero.note">Unofficial. Discord can suspend accounts that use it: <a href="#risk">read this first</a>.</p>
+    </div>
+
+    <div class="window">
+      <div class="sun" aria-hidden="true"></div>
+      <div class="moonrise" aria-hidden="true"></div>
+      <div class="shots">
+        <img src="img/sunset.webp" width="1440" height="860" fetchpriority="high" alt="Crepuscolo with a server’s channels, a chat where Ferris the crab shows a new profile picture, and the member list">
+        <img src="img/dusk.webp" width="1440" height="860" alt="">
+        <img src="img/moon.webp" width="1440" height="860" alt="">
+        <img src="img/twilight.webp" width="1440" height="860" alt="">
+        <img src="img/midnight.webp" width="1440" height="860" alt="">
+      </div>
+    </div>
+
+    <div class="themes" role="group" aria-label="Themes" data-i18n-label="themes.label">
+      <button type="button" aria-pressed="true">Sunset</button>
+      <button type="button" aria-pressed="false">Dusk</button>
+      <button type="button" aria-pressed="false">Crimson Moon</button>
+      <button type="button" aria-pressed="false">Blurple Twilight</button>
+      <button type="button" aria-pressed="false">Midnight Blurple</button>
+      <p data-i18n="themes.caption">Five of Discord’s own colour themes, as Crepuscolo shows them.</p>
+    </div>
+  </div>
+</section>
+
+<section class="features" id="features">
+  <div class="opening">
+    <h2 data-i18n="features.title">Everything is where you left it.</h2>
+    <p data-i18n="features.lead">Discord’s layout, icons and menus, drawn natively. One accent colour, taken from your theme, and short animations that you can turn off.</p>
+  </div>
+
+  <nav class="channels" aria-label="Features" data-i18n-label="nav.features">
+    <a href="#chat"><span aria-hidden="true">#</span><span data-i18n="ch.chat">chat</span></a>
+    <a href="#servers"><span aria-hidden="true">#</span><span data-i18n="ch.servers">servers</span></a>
+    <a href="#calls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5l4.5 4z" fill="currentColor"/><path d="M14.5 9a4 4 0 0 1 0 6M17 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-i18n="ch.calls">calls</span></a>
+    <a href="#plugins"><span aria-hidden="true">#</span><span>plugins</span></a>
+    <a href="#linux"><span aria-hidden="true">#</span><span>linux</span></a>
+  </nav>
+
+  <div class="rooms">
+    <article id="chat">
+      <div>
+        <h3 data-i18n="chat.title">Chat</h3>
+        <p data-i18n="chat.1">Replies, edits, reactions, polls, threads and forums. Voice messages, recorded and played. Slash commands, and emoji, GIF and sticker pickers.</p>
+        <p data-i18n="chat.2">Every channel keeps its own draft, and the inbox holds your unread messages, your mentions and what you saved for later.</p>
+      </div>
+      <img src="img/emoji.webp" width="498" height="486" loading="lazy" alt="The emoji picker, open on the most used emoji">
+    </article>
+
+    <article id="servers">
+      <div>
+        <h3 data-i18n="servers.title">Servers</h3>
+        <p data-i18n="servers.1">Discover new ones, answer their questions when you join, then pick your channels and roles.</p>
+        <p data-i18n="servers.2">Create, edit, start and end events, including the ones that repeat every week.</p>
+      </div>
+      <img src="img/events.webp" width="600" height="680" loading="lazy" alt="A server’s events: one happening now, one every Friday and one next week">
+    </article>
+
+    <article id="calls" class="wide">
+      <div>
+        <h3 data-i18n="calls.title">Calls</h3>
+        <p data-i18n="calls.1">Noise suppression, echo cancellation, a volume for each person and Discord’s end-to-end encryption. Camera, stage channels, and screen sharing at up to 60 fps.</p>
+        <p data-i18n="calls.2">“Play Sounds in My Voice” sends the soundboard with your microphone, so people who turned the soundboard down hear it too.</p>
+      </div>
+      <img src="img/call.webp" width="840" height="766" loading="lazy" alt="A call with the soundboard open and Play Sounds in My Voice turned on">
+    </article>
+
+    <article id="plugins" class="wide">
+      <div>
+        <h3>Plugins</h3>
+        <p data-i18n="plugins.1">60 are built in, many of them native versions of popular Vencord plugins. Keep deleted messages readable, strip trackers from the links you send, or save replies you type often.</p>
+        <p data-i18n="plugins.2">Vencord and BetterDiscord themes work too: their colours carry over, their layout doesn’t.</p>
+      </div>
+      <img src="img/plugins.webp" width="966" height="780" loading="lazy" alt="The plugins page in the settings, with MessageLogger and ClearURLs turned on">
+    </article>
+
+    <article id="linux" class="wide">
+      <div>
+        <h3>Linux</h3>
+        <p data-i18n="linux.1">Crepuscolo is made and used on Linux. It starts on login, keeps your session in the desktop’s keyring and, on Wayland, shares the screen through your desktop’s own dialog.</p>
+        <p data-i18n="linux.2">The Windows version comes from the same code and passes the same tests, but it gets less everyday use.</p>
+      </div>
+      <div class="code">
+        <pre><code>sudo apt install ./<span data-file="deb">crepuscolo_0.5.0_amd64.deb</span></code></pre>
+        <button type="button" class="copy" data-i18n="copy">Copy</button>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="privacy" id="privacy">
+  <h2 data-i18n="privacy.title">Your login stays between you and Discord.</h2>
+  <dl>
+    <div><dt data-i18n="privacy.1t">Discord’s own login page</dt><dd data-i18n="privacy.1">You log in on Discord’s page, in an embedded browser that closes as soon as you’re in.</dd></div>
+    <div><dt data-i18n="privacy.2t">Kept in your keyring</dt><dd data-i18n="privacy.2">Your session is stored in the desktop’s keyring or in Windows Credential Manager, and is sent only to Discord.</dd></div>
+    <div><dt data-i18n="privacy.3t">No telemetry</dt><dd data-i18n="privacy.3">Crepuscolo has no server of its own and doesn’t call Discord’s tracking endpoints. <a href="https://github.com/crepuscolohh/crepuscolo#privacy-and-security">See everything it connects to</a>.</dd></div>
+    <div><dt data-i18n="privacy.4t">Built in public</dt><dd data-i18n="privacy.4">GitHub builds and tests every file from the public code. Each one comes with a checksum, so you can check your download:</dd></div>
+  </dl>
+  <div class="code">
+    <pre><code>sha256sum -c <span data-file="debsum">crepuscolo_0.5.0_amd64.deb.sha256</span>
+<samp><span data-file="deb">crepuscolo_0.5.0_amd64.deb</span>: OK</samp></code></pre>
+    <button type="button" class="copy" data-i18n="copy">Copy</button>
+  </div>
+</section>
+
+<section class="risk" id="risk">
+  <div class="redmoon" aria-hidden="true"></div>
+  <div>
+    <h2 data-i18n="risk.title">Discord can suspend your account for using this.</h2>
+    <p data-i18n="risk.1">It has already happened. In December 2026 an account used with Crepuscolo was suspended for suspicious activity. It was later restored, but Discord still refuses its logins from Crepuscolo, and we don’t know exactly what triggered it.</p>
+    <p data-i18n="risk.2">Crepuscolo is unofficial, and third-party clients are against Discord’s Terms of Service. Don’t use it with an account you can’t afford to lose.</p>
+    <p data-i18n="risk.3">To look around without an account, start the demo. Its servers and people are made up, and it never logs in.</p>
+    <div class="code">
+      <pre><code>crepuscolo --demo</code></pre>
+      <button type="button" class="copy" data-i18n="copy">Copy</button>
+    </div>
+  </div>
+</section>
+
+<section class="download" id="download">
+  <h2><span data-i18n="download.title">Download Crepuscolo</span> <span data-version>0.5.0</span></h2>
+  <ul>
+    <li data-os="linux"><a data-asset="deb" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.5.0/crepuscolo_0.5.0_amd64.deb">
+      <strong>Debian, Ubuntu, Mint</strong><span class="file">crepuscolo_0.5.0_amd64.deb</span><span class="size">17 MB</span></a></li>
+    <li data-os="linux"><a data-asset="tar" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.5.0/crepuscolo-0.5.0-linux-x86_64.tar.gz">
+      <strong data-i18n="download.tar">Any other Linux</strong><span class="file">crepuscolo-0.5.0-linux-x86_64.tar.gz</span><span class="size">24 MB</span></a></li>
+    <li data-os="linux"><a data-asset="setup" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.5.0/CrepuscoloSetup-0.5.0-linux-x86_64">
+      <strong data-i18n="download.setup">Linux, with an installer</strong><span class="file">CrepuscoloSetup-0.5.0-linux-x86_64</span><span class="size">25 MB</span></a></li>
+    <li data-os="windows"><a data-asset="exe" href="https://github.com/crepuscolohh/crepuscolo/releases/download/v0.5.0/CrepuscoloSetup-0.5.0.exe">
+      <strong data-i18n="download.exe">Windows 10 and 11</strong><span class="file">CrepuscoloSetup-0.5.0.exe</span><span class="size">20 MB</span></a></li>
+  </ul>
+  <p data-i18n="download.note">For 64-bit Intel and AMD PCs. Crepuscolo doesn’t update itself: to update, install the new version over the old one. The Windows installer isn’t signed, so SmartScreen may warn you: choose “More info”, then “Run anyway”.</p>
+  <p><a href="https://github.com/crepuscolohh/crepuscolo/releases" data-i18n="download.all">All versions, checksums and release notes</a></p>
+  <div class="sunrise" aria-hidden="true"></div>
+</section>
+
+</main>
+
+<footer>
+  <nav aria-label="Links" data-i18n-label="footer.links">
+    <a href="https://github.com/crepuscolohh/crepuscolo">GitHub</a>
+    <a href="https://github.com/crepuscolohh/crepuscolo/blob/main/CHANGELOG.md" data-i18n="footer.changelog">Changelog</a>
+    <a href="https://github.com/crepuscolohh/crepuscolo/issues" data-i18n="footer.issues">Report a problem</a>
+    <a href="https://github.com/crepuscolohh/crepuscolo/blob/main/LICENSE" data-i18n="footer.license">Licence</a>
+  </nav>
+  <p data-i18n="footer.rustcord">Crepuscolo is a modified version of <a href="https://github.com/VRonGitHub/RustCord">RustCord</a> by VRonGitHub, who has nothing to do with it. It’s free for noncommercial use, under the PolyForm Noncommercial License.</p>
+  <p data-i18n="footer.discord">It isn’t made or endorsed by Discord. Discord’s name and artwork belong to Discord Inc.</p>
+  <p class="notice">Required Notice: Copyright (c) 2026 VRonGitHub (https://github.com/VRonGitHub/RustCord)</p>
+</footer>
+</body>
+</html>
