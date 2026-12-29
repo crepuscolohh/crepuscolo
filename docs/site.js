@@ -191,7 +191,7 @@ if (mine) {
   mine.parentElement.prepend(mine);
 }
 
-// The links in the page are 0.5.1's. If there's something newer, use that.
+// The links in the page are 0.6.0's. If there's something newer, use that.
 const KINDS = { deb: /_amd64\.deb$/, tar: /-linux-x86_64\.tar\.gz$/, setup: /^CrepuscoloSetup-.*-linux-x86_64$/, exe: /^CrepuscoloSetup-[\d.]+\.exe$/ };
 fetch('https://api.github.com/repos/crepuscolohh/crepuscolo/releases/latest')
   .then(r => r.ok ? r.json() : Promise.reject(r.status))
