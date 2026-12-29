@@ -316,6 +316,16 @@ impl CrepuscoloFeed {
                 },
             ],
             releases: vec![ReleaseItem {
+                id: 2004,
+                version: "0.6.0".into(),
+                title: "Crepuscolo 0.6.0 — A new look".into(),
+                channel: "Stable".into(),
+                notes: "- One frame around one page, and red only where it means something\n- One Tools button instead of the row of icons\n- A shorter message box: +, microphone and smiley".into(),
+                download_url: "https://github.com/crepuscolohh/crepuscolo/releases/tag/v0.6.0".into(),
+                attachments: Vec::new(),
+                created_at: "2026-12-29 15:00".into(),
+                author: "Crepuscolo Admin".into(),
+            }, ReleaseItem {
                 id: 2003,
                 version: "0.5.1".into(),
                 title: "Crepuscolo 0.5.1 — A warning before you log in".into(),
@@ -1360,7 +1370,7 @@ impl RustCord {
                     let c = bc.severity.color();
                     Frame::none()
                         .fill(t.bg_floating)
-                        .rounding(8.0)
+                        .rounding(crate::style::MENU_ROUND)
                         .stroke(Stroke::new(1.0_f32, c.gamma_multiply(0.6)))
                         .inner_margin(12.0)
                         .show(ui, |ui| {
@@ -1407,7 +1417,7 @@ impl RustCord {
                 for rel in releases {
                     Frame::none()
                         .fill(t.bg_floating)
-                        .rounding(8.0)
+                        .rounding(crate::style::MENU_ROUND)
                         .stroke(Stroke::new(1.0_f32, t.accent.gamma_multiply(0.55)))
                         .inner_margin(14.0)
                         .show(ui, |ui| {
@@ -1500,7 +1510,7 @@ impl RustCord {
                 for bf in fixes {
                     Frame::none()
                         .fill(t.bg_floating)
-                        .rounding(8.0)
+                        .rounding(crate::style::MENU_ROUND)
                         .stroke(Stroke::new(1.0_f32, t.border_subtle))
                         .inner_margin(12.0)
                         .show(ui, |ui| {
@@ -2175,7 +2185,7 @@ impl RustCord {
         ui.add_space(8.0);
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .stroke(Stroke::new(1.0_f32, t.border_subtle))
             .inner_margin(10.0)
             .show(ui, |ui| {
@@ -2466,7 +2476,7 @@ impl RustCord {
         // 1. Channel Lockdown & Unlock
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -2499,7 +2509,7 @@ impl RustCord {
         // 2. Quick Slowmode Presets
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -2526,7 +2536,7 @@ impl RustCord {
         // 3. Bulk Message Purge
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -2572,7 +2582,7 @@ impl RustCord {
         // 4. Voice Channel Power Control Center
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -2662,7 +2672,7 @@ impl RustCord {
         // 5. Quick Formatted Notice + Optional Attachment
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -2794,7 +2804,7 @@ impl RustCord {
         let mut dirty = false;
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -2890,7 +2900,7 @@ impl RustCord {
         // 1-Click Admin RPC Presets
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -2924,7 +2934,7 @@ impl RustCord {
         // Live Client Diagnostics & Maintenance Actions
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(10.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -3038,7 +3048,7 @@ impl RustCord {
         ui.add_space(4.0);
         Frame::none()
             .fill(t.bg_floating)
-            .rounding(8.0)
+            .rounding(crate::style::MENU_ROUND)
             .inner_margin(8.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());

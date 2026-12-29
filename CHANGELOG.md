@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.6.0 — 29 December 2026
+
+A new look: one frame, one page, and red only where it means something.
+
+**The look**
+
+- The title bar, servers, channels and your panel are one continuous frame, and what you're reading is a single rounded
+  page inside it. Settings, server settings and the login follow the same shape
+- Red marks where you are, the main button and unread counts. Tags and badges are neutral, and buttons that delete
+  something no longer look like the main one
+- No more hairlines between everything: space separates things. Cards, menus, fields and rows share the same corners
+- Labels are written like normal text instead of in capitals
+
+**Fewer buttons**
+
+- **Tools**, one button at the top right, replaces the row of 17 icons. Everything is in there by name; star a tool to
+  keep it in the bar. A switch that's on shows in the bar until you turn it off. Tools you had chosen to show or hide
+  in the old bar start unpinned
+- The message box has the + menu, the microphone and one smiley, which opens emoji, GIFs and stickers. Gifts and apps are
+  in the + menu. The new ComposerButtons plugin (it replaces CleanComposer) puts the old buttons back
+
+**Fixed**
+
+- The labels of apps' grey buttons were invisible in the light theme
+- "Send Friend Request" didn't fit its button
+- "… is typing" was drawn over the messages when you had scrolled up
+
+**Good to know**
+
+- **Discord can suspend accounts that use Crepuscolo.** That hasn't changed: don't use it with an account you can't
+  afford to lose
+- The new look was checked in the demo, not with a real account or during a live call
+- To update, install this version over the old one. Your settings and login stay
+
+**Which file?** `.deb` for Debian, Ubuntu, Mint and Zorin; `.tar.gz` for any other Linux; `CrepuscoloSetup-…-linux-x86_64`
+for an installer with a window on Linux; `CrepuscoloSetup-….exe` for Windows. Each has its `.sha256`.
+
 ## 0.5.1 — 29 December 2026
 
 A warning before you log in, and fewer requests to Discord.
