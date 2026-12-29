@@ -144,6 +144,9 @@ pub enum Command {
     /// Any REST call (settings screens use this): the answer comes back as
     /// `Event::Api` with the same `tag`.
     Api { tag: String, method: reqwest::Method, path: String, body: Option<serde_json::Value> },
+    /// "Mark as Read" for many channels: lists of read states (at most 100
+    /// each), sent one after another (see [`BulkAcks`]).
+    AckBulk(Vec<serde_json::Value>),
     /// A REST call answered whatever its status, as `Ok({"status", "body"})`
     /// (pages that read fields of an error, like the domain proof).
     ApiRaw { tag: String, method: reqwest::Method, path: String, body: Option<serde_json::Value> },
@@ -781,6 +784,7 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
     let mut user_volumes: std::collections::HashMap<u64, f32> = std::collections::HashMap::new();
     // The voice channel's bitrate, applied to every call (64 kbit/s until the app says).
     let mut voice_bitrate: Option<u32> = None;
+    let bulk_acks: std::sync::Arc<BulkAcks> = Default::default();
     // Discord hands back a token with each ack; the next ack sends it.
     let ack_token: std::sync::Arc<tokio::sync::Mutex<Option<String>>> = Default::default();
     // Rich Presence: the local discord-ipc pipe, and the games' activities as
@@ -1527,6 +1531,22 @@ async fn run(mut rx: UnboundedReceiver<Command>, base: Emitter) {
             Command::RegistryLookup(users) => {
                 tokio::spawn(crate::registry::ask(em.clone(), users));
             }
+            Command::AckBulk(lists) => {
+                let (http, em, acks) = (http.clone(), em.clone(), bulk_acks.clone());
+                tokio::spawn(async move {
+                    acks.send(lists, |read_states| {
+                        let (http, em) = (http.clone(), em.clone());
+                        async move {
+                            let body = serde_json::json!({ "read_states": read_states });
+                            let result = http.request(reqwest::Method::POST, "/read-states/ack-bulk", Some(body)).await.map_err(|e| format!("{e:#}"));
+                            let sent = result.is_ok();
+                            em.emit(Event::Api { tag: "gm:ack".into(), result });
+                            sent
+                        }
+                    })
+                    .await;
+                });
+            }
             Command::Api { tag, method, path, body } => {
                 let (http, em) = (http.clone(), em.clone());
                 tokio::spawn(async move {
@@ -1884,4 +1904,73 @@ async fn account_request(http: &Http, method: reqwest::Method, path: &str, body:
         return Ok(json!({ "__mfa": v["mfa"] }));
     }
     Err(Http::error_message(&v))
+}
+
+/// The bulk read marks (Mark as Read, Read All) take turns. Sent all at once,
+/// Discord answers "too many requests" to most of them, and its own web client
+/// never does that: it sends the next a second after the last was answered.
+#[derive(Default)]
+struct BulkAcks {
+    /// When the last one was answered.
+    last: tokio::sync::Mutex<Option<tokio::time::Instant>>,
+}
+
+impl BulkAcks {
+    const GAP: std::time::Duration = std::time::Duration::from_secs(1);
+
+    /// Send `lists` with `request`, which says whether it went through. The
+    /// first that doesn't ends it: the others would fare no better.
+    async fn send<R: std::future::Future<Output = bool>>(&self, lists: Vec<serde_json::Value>, mut request: impl FnMut(serde_json::Value) -> R) {
+        for list in lists {
+            let mut last = self.last.lock().await;
+            if let Some(at) = *last {
+                tokio::time::sleep_until(at + Self::GAP).await;
+            }
+            let sent = request(list).await;
+            *last = Some(tokio::time::Instant::now());
+            if !sent {
+                break;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// "Read All" over many servers, clicked twice: no two requests at once,
+    /// and a pause between one's answer and the next.
+    #[tokio::test]
+    async fn bulk_read_marks_take_turns() {
+        let acks = BulkAcks::default();
+        let times = std::sync::Mutex::new(Vec::new());
+        let request = |_| async {
+            let start = Instant::now();
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            times.lock().unwrap().push((start, Instant::now()));
+            true
+        };
+        tokio::join!(acks.send(vec![1.into(), 2.into()], request), acks.send(vec![3.into()], request));
+        let mut times = times.into_inner().unwrap();
+        times.sort();
+        assert_eq!(times.len(), 3);
+        for pair in times.windows(2) {
+            let pause = pair[1].0.saturating_duration_since(pair[0].1);
+            assert!(pause >= Duration::from_millis(950), "{pause:?} after the last answer");
+        }
+    }
+
+    /// A refused one (the login is no longer valid, say) ends the rest.
+    #[tokio::test]
+    async fn a_refused_bulk_read_mark_is_the_last() {
+        let sent = std::sync::atomic::AtomicU32::new(0);
+        let request = |_| async {
+            sent.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            false
+        };
+        BulkAcks::default().send(vec![1.into(), 2.into(), 3.into()], request).await;
+        assert_eq!(sent.into_inner(), 1);
+    }
 }

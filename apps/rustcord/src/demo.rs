@@ -1155,6 +1155,7 @@ pub async fn run(mut rx: UnboundedReceiver<Command>, em: Emitter) {
                 Ok((samples, channels, rate)) => log::info!("demo: a sound in your voice: {} samples, {channels} ch, {rate} Hz, volume {volume}", samples.len()),
                 Err(e) => em.emit(Event::Error(e)),
             },
+            Command::AckBulk(_) => em.emit(Event::Api { tag: "gm:ack".into(), result: Ok(Value::Null) }),
             Command::VoiceState { .. } => em.emit(Event::Error("Voice needs a real account (this is the demo).".into())),
             // Who reacted (the reaction tooltip).
             Command::Api { tag, path, .. } if path.contains("/reactions/") => {
