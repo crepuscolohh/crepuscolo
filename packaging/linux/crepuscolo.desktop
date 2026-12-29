@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Crepuscolo
+GenericName=Discord Client
+Comment=Native Discord client written in Rust
+Exec=crepuscolo
+Icon=crepuscolo
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+StartupWMClass=crepuscolo
+Keywords=discord;chat;voice;crepuscolo;

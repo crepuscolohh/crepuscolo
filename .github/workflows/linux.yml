@@ -1,0 +1,87 @@
+# Builds and tests Crepuscolo for Linux on GitHub's machines. Every run keeps the
+# .deb, the .tar.gz and the installer under its "Artifacts"; release.yml runs
+# this too and publishes them.
+name: Linux build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md", "docs/**", "server/**"]
+  pull_request:
+    paths-ignore: ["*.md", "docs/**", "server/**"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # The oldest supported Ubuntu with WebKitGTK 4.1: the program then runs on
+    # Ubuntu 22.04+, Debian 12+, Fedora 36+ and other distributions this new.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - &libraries
+        name: Install the system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config cmake nasm \
+            libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libasound2-dev libdbus-1-dev libssl-dev libxdo-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the packages and the installer
+        run: ./build-linux-installer.sh
+
+      - name: Check the programs
+        # They run on this Ubuntu's C library, and the building PC's home folder stays out of them.
+        run: |
+          for exe in dist/crepuscolo dist/crepuscolo-uninstall dist/CrepuscoloSetup-*-linux-x86_64; do
+            if ldd "$exe" | grep "not found"; then exit 1; fi
+            if grep -aFq "$HOME/" "$exe"; then echo "::error::$exe contains $HOME"; exit 1; fi
+          done
+          (cd dist && sha256sum -c *.sha256)
+
+      - name: Install the .deb, start the demo, remove it
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb libxkbcommon-x11-0 libgl1-mesa-dri libglx-mesa0 libegl-mesa0
+          sudo apt-get install -y ./dist/crepuscolo_*_amd64.deb
+          status=0
+          timeout 20 xvfb-run -a -s "-screen 0 1280x800x24" crepuscolo --demo || status=$?
+          # (124: still running when its time was up, as it should be.)
+          if [ "$status" -ne 124 ]; then echo "::error::The demo stopped by itself (exit code $status)"; exit 1; fi
+          sudo apt-get remove -y crepuscolo
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: crepuscolo-linux-x86_64
+          path: |
+            dist/*.deb
+            dist/*.deb.sha256
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+            dist/CrepuscoloSetup-*
+          if-no-files-found: error
+
+  test:
+    runs-on: ubuntu-22.04
+    env:
+      # Without debug information the tests build faster and their cache is smaller.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - *libraries
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --locked --workspace

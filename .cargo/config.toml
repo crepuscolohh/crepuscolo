@@ -1,0 +1,4 @@
+# A fresh Windows has no Visual C++ Redistributable: Crepuscolo, its installer
+# and its uninstaller carry the C runtime inside them.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
