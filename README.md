@@ -18,6 +18,10 @@ No Electron and no browser engine: one small program that looks and works like D
 
 </div>
 
+> [!IMPORTANT]
+> **This version is discontinued.** It gets no more updates or fixes. The one still developed is
+> [Crepuscolo Desktop](https://github.com/crepuscolohh/project-crepuscolo).
+
 > [!WARNING]
 > **Discord can suspend accounts that use Crepuscolo. It has already happened:** in December 2026 an
 > account used with it was suspended for suspicious activity. It was later restored, but Discord still
