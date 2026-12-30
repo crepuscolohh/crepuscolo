@@ -73,11 +73,13 @@ const IT = {
   'friends.title': 'Amici', 'friends.text': 'Messaggi diretti e gruppi, profili, stati, Rich Presence e Spotify, e una posta in arrivo per ciò che ti sei perso.',
   'plugins.text': 'Versioni native di plugin famosi di Vencord. Tieni leggibili i messaggi eliminati, togli i tracker dai link, salva le risposte che scrivi spesso.',
   'desktop.title': 'Oppure il vero Discord, in rosso.',
-  'desktop.sub': 'Crepuscolo Desktop apre l’app di Discord in una finestra di Crepuscolo, quindi c’è tutto. Poi aggiunge qualcosa di suo.',
-  'desktop.1': 'I link che incolli perdono i tracker',
-  'desktop.2': 'Risposte rapide: un nome breve diventa tutto un testo',
-  'desktop.3': 'Nascondi che stai scrivendo e vedi da quanto dura una chiamata',
+  'desktop.sub': 'Crepuscolo Desktop apre l’app di Discord in una finestra di Crepuscolo, quindi c’è tutto. Poi aggiunge i plugin, i temi e gli strumenti della versione in Rust.',
+  'desktop.1': 'Gli stessi 60 plugin, ognuno con le sue impostazioni',
+  'desktop.2': 'I messaggi eliminati restano leggibili, in rosso',
+  'desktop.3': 'Volumi fino al 200%, anche per ogni persona',
   'desktop.4': 'I suoni della soundboard nella tua voce, anche qui',
+  'dplugins.title': 'Plugin che puoi cercare', 'dplugins.text': 'Trovane uno per nome o per quello che fa, attivalo e cambia subito le sue impostazioni.',
+  'dtheme.title': 'Temi, anche da fuori', 'dtheme.text': 'Le 24 sfumature di Discord, i temi fatti per BetterDiscord o Vencord e il tuo CSS.',
   'desktop.get': 'Scarica Crepuscolo Desktop', 'desktop.source': 'Codice sorgente',
   'privacy.title': 'Il tuo accesso resta tra te e Discord.',
   'privacy.check': 'Ogni file ha un checksum, così puoi controllare ciò che hai scaricato. Mettilo nella stessa cartella:',
@@ -91,6 +93,7 @@ const IT = {
   'risk.2': 'Crepuscolo Desktop è nuovo e non sappiamo ancora come lo tratti Discord. Nessuno dei due è ufficiale, e i client modificati o di terze parti violano i Termini di servizio di Discord. Non usarli con un account che non puoi permetterti di perdere.',
   'risk.3': 'Per dare un’occhiata senza account, avvia la demo della versione in Rust. Server e persone sono inventati, e non accede mai a Discord.',
   'news.title': 'Le novità.', 'news.all': 'Tutte le versioni', 'news.notes': 'Note di rilascio',
+  'news.d020t': 'Tutto quello della versione in Rust', 'news.d020': 'In Crepuscolo Desktop arrivano i 60 plugin, il menu degli strumenti, i temi, i messaggi salvati e il registro vocale. Chiamate, dirette e Spotify non sono ancora stati provati con un account vero.',
   'news.d010t': 'Crepuscolo Desktop', 'news.d010': 'Un secondo client: l’app di Discord nel rosso di Crepuscolo, con link puliti, risposte rapide, durata della chiamata e suoni nella tua voce.',
   'news.061t': 'Più educato con Discord', 'news.061': 'Discord riconosce il tuo PC da un accesso all’altro, le attese lunghe sono rispettate e ci sono meno richieste ripetute. Non sappiamo se questo renda le sospensioni meno probabili.',
   'news.060t': 'Un nuovo aspetto', 'news.060': 'Una cornice, una pagina e il rosso solo dove significa qualcosa. Un solo pulsante, Tools, al posto di una fila di 17 icone.',
@@ -98,7 +101,7 @@ const IT = {
   'download.title': 'Quale vuoi?',
   'download.sub': 'Sono gratuiti per usi non commerciali, su PC Intel e AMD a 64 bit. Sono programmi separati, quindi puoi averli entrambi.',
   'download.pick': 'Scegline uno per vedere i suoi file.',
-  'which.desktop': 'Il vero Discord, in rosso. Funziona tutto come sul sito di Discord, ma è un programma più grande: dentro c’è Chromium.',
+  'which.desktop': 'Il vero Discord, in rosso, con 60 plugin e 24 sfumature. Funziona tutto come sul sito di Discord, ma è un programma più grande: dentro c’è Chromium.',
   'which.desktopFacts': 'Circa 100 MB. È nuovo: finora provato poco.',
   'which.native': 'Un client tutto suo, scritto in Rust. Leggero, con 60 plugin e 24 temi, ma Discord ne ha rifiutato gli accessi.',
   'which.nativeFacts': 'Circa 20 MB. Ha una demo senza account.',
@@ -115,7 +118,9 @@ const IT = {
   'footer.discord': 'Non è realizzato né approvato da Discord. Il nome e la grafica di Discord appartengono a Discord Inc.',
   'footer.design': 'La grafica di questa pagina segue quella di <a href="https://rustcord.app/">rustcord.app</a>.',
   'alt.window': 'Crepuscolo nel suo tema rosso: i canali di un server, una chat con messaggi formattati, codice e reazioni, e l’elenco dei membri',
-  'alt.desktop': 'Crepuscolo Desktop: l’app di Discord in rosso, su un server inventato con canali, una chat e l’elenco dei membri',
+  'alt.desktop': 'Crepuscolo Desktop: l’app di Discord in rosso, su un server inventato, con il menu degli strumenti aperto',
+  'alt.dplugins': 'La pagina dei plugin: una ricerca, i gruppi e un interruttore per ogni plugin',
+  'alt.dtheme': 'La stessa chat con una sfumatura dal rosa all’arancione',
   'alt.calls': 'Una chiamata con la soundboard aperta e «Play Sounds in My Voice» attivo',
   'alt.themes': 'Una chat in cui il granchio Ferris mostra la sua nuova immagine del profilo, nel tema scelto',
   'alt.chat': 'Il selettore delle emoji, aperto sulle più usate',
@@ -158,7 +163,7 @@ $('.lang').addEventListener('click', () => {
 
 /* ---- The newest releases ---- */
 
-// The links in the page are 0.6.1's and Desktop 0.1.0's. If there's something newer, use that.
+// The links in the page are 0.6.1's and Desktop 0.2.0's. If there's something newer, use that.
 const PROGRAMS = [
   { repo: 'crepuscolo', which: 'native', name: 'Crepuscolo', known: v => v, label: v => v,
     kinds: { deb: /_amd64\.deb$/, tar: /-linux-x86_64\.tar\.gz$/, setup: /^CrepuscoloSetup-.*-linux-x86_64$/, exe: /^CrepuscoloSetup-[\d.]+\.exe$/ } },
