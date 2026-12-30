@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crepuscolo, a native Discord client for Linux and Windows</title>
-<meta name="description" content="Two unofficial Discord clients for Linux and Windows: a light one written in Rust, and the real Discord in Crepuscolo's red. Both have 60 built-in plugins.">
+<meta name="description" content="Two unofficial Discord clients for Linux and Windows: a light one written in Rust with 60 built-in plugins, and the real Discord in Crepuscolo's red with 150.">
 <meta name="theme-color" content="#0c0909">
 <link rel="canonical" href="https://crepuscolohh.github.io/crepuscolo/">
 <link rel="icon" href="img/icon.svg?v=2" type="image/svg+xml">
@@ -21,7 +21,7 @@
 <!-- (Browsers keep these for ten minutes: change the number with the file, so that an old one never meets a new page.) -->
 <link rel="stylesheet" href="style.css?v=3">
 <script>document.documentElement.classList.add('js')</script>
-<script src="site.js?v=6" defer></script>
+<script src="site.js?v=7" defer></script>
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to the content</a>
@@ -145,9 +145,9 @@
   <div class="page split wide">
     <div>
       <h2 data-i18n="desktop.title">Or the real Discord, in red.</h2>
-      <p class="sub" data-i18n="desktop.sub">Crepuscolo Desktop opens Discord’s own app in a window of Crepuscolo’s, so everything is there. Then it adds the Rust version’s plugins, themes and tools.</p>
+      <p class="sub" data-i18n="desktop.sub">Crepuscolo Desktop opens Discord’s own app in a window of Crepuscolo’s, so everything is there. Then it adds the Rust version’s plugins, themes and tools, and 90 plugins more.</p>
       <ul class="checks">
-        <li data-i18n="desktop.1">The same 60 plugins, each with its own settings</li>
+        <li data-i18n="desktop.1">150 plugins, each with its own switch and settings</li>
         <li data-i18n="desktop.2">Deleted messages stay readable, in red</li>
         <li data-i18n="desktop.3">Volumes up to 200%, for each person too</li>
         <li data-i18n="desktop.4">Soundboard sounds in your voice, here too</li>
@@ -158,7 +158,7 @@
   </div>
   <div class="page cards">
     <article>
-      <div class="frame"><img src="img/desktop-plugins.webp" width="900" height="600" loading="lazy" data-i18n-alt="alt.dplugins" alt="The plugins page: a search, groups, and a switch for each plugin"></div>
+      <div class="frame"><img src="img/desktop-plugins.webp?v=2" width="900" height="600" loading="lazy" data-i18n-alt="alt.dplugins" alt="The plugins page: a search, groups, and a switch for each plugin"></div>
       <h3 data-i18n="dplugins.title">Plugins you can search</h3>
       <p data-i18n="dplugins.text">Find one by name or by what it does, turn it on, and change its settings on the spot.</p>
     </article>
@@ -211,6 +211,12 @@
       <a class="plain" href="https://github.com/crepuscolohh/crepuscolo/releases" data-i18n="news.all">Every version</a>
     </div>
     <ol class="timeline">
+      <li data-version="desktop-0.3.0">
+        <p class="when"><time datetime="2026-12-30">30 December 2026</time><span>Desktop 0.3.0</span></p>
+        <div><h3 data-i18n="news.d030t">150 plugins</h3>
+        <p data-i18n="news.d030">Ninety more for Crepuscolo Desktop: take a message back before it leaves, tabs for channels, voice messages at your speed, notifications without the text, your own colours and background. Nearly all are off until you turn them on.</p>
+        <a class="plain" href="https://github.com/crepuscolohh/project-crepuscolo/releases/tag/v0.3.0" data-i18n="news.notes">Release notes</a></div>
+      </li>
       <li data-version="desktop-0.2.0">
         <p class="when"><time datetime="2026-12-30">30 December 2026</time><span>Desktop 0.2.0</span></p>
         <div><h3 data-i18n="news.d020t">Everything from the Rust version</h3>
@@ -254,7 +260,7 @@
       <label>
         <img src="img/desktop.webp?v=2" width="1440" height="860" loading="lazy" alt="">
         <span class="name"><input type="radio" name="which" value="desktop"><strong>Crepuscolo Desktop</strong></span>
-        <span class="what" data-i18n="which.desktop">The real Discord, in red, with 60 plugins and 24 gradients. Everything works as on Discord’s website, but it’s a bigger program: Chromium is inside.</span>
+        <span class="what" data-i18n="which.desktop">The real Discord, in red, with 150 plugins and 24 gradients. Everything works as on Discord’s website, but it’s a bigger program: Chromium is inside.</span>
         <span class="facts" data-i18n="which.desktopFacts">About 100 MB. New: little tried so far.</span>
       </label>
       <label>
@@ -267,16 +273,16 @@
     <p class="pick" data-i18n="download.pick">Choose one to see its files.</p>
 
     <div class="chosen" data-which="desktop">
-      <h3>Crepuscolo Desktop <span data-latest="desktop">0.2.0</span></h3>
+      <h3>Crepuscolo Desktop <span data-latest="desktop">0.3.0</span></h3>
       <ul class="panel files">
-        <li data-os="linux"><a data-asset="d-deb" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.2.0/crepuscolo-desktop_0.2.0_amd64.deb"><strong>Debian, Ubuntu, Mint</strong><span class="file">crepuscolo-desktop_0.2.0_amd64.deb</span><span class="size">98 MB</span></a><a class="sha" data-sha="d-deb" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.2.0/crepuscolo-desktop_0.2.0_amd64.deb.sha256">sha256</a></li>
-        <li data-os="linux"><a data-asset="d-tar" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.2.0/crepuscolo-desktop-0.2.0-linux-x86_64.tar.gz"><strong data-i18n="download.tar">Any other Linux</strong><span class="file">crepuscolo-desktop-0.2.0-linux-x86_64.tar.gz</span><span class="size">124 MB</span></a><a class="sha" data-sha="d-tar" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.2.0/crepuscolo-desktop-0.2.0-linux-x86_64.tar.gz.sha256">sha256</a></li>
-        <li data-os="windows"><a data-asset="d-exe" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.2.0/CrepuscoloDesktopSetup-0.2.0.exe"><strong data-i18n="download.exe">Windows 10 and 11</strong><span class="file">CrepuscoloDesktopSetup-0.2.0.exe</span><span class="size">116 MB</span></a><a class="sha" data-sha="d-exe" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.2.0/CrepuscoloDesktopSetup-0.2.0.exe.sha256">sha256</a></li>
+        <li data-os="linux"><a data-asset="d-deb" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.3.0/crepuscolo-desktop_0.3.0_amd64.deb"><strong>Debian, Ubuntu, Mint</strong><span class="file">crepuscolo-desktop_0.3.0_amd64.deb</span><span class="size">98 MB</span></a><a class="sha" data-sha="d-deb" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.3.0/crepuscolo-desktop_0.3.0_amd64.deb.sha256">sha256</a></li>
+        <li data-os="linux"><a data-asset="d-tar" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.3.0/crepuscolo-desktop-0.3.0-linux-x86_64.tar.gz"><strong data-i18n="download.tar">Any other Linux</strong><span class="file">crepuscolo-desktop-0.3.0-linux-x86_64.tar.gz</span><span class="size">124 MB</span></a><a class="sha" data-sha="d-tar" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.3.0/crepuscolo-desktop-0.3.0-linux-x86_64.tar.gz.sha256">sha256</a></li>
+        <li data-os="windows"><a data-asset="d-exe" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.3.0/CrepuscoloDesktopSetup-0.3.0.exe"><strong data-i18n="download.exe">Windows 10 and 11</strong><span class="file">CrepuscoloDesktopSetup-0.3.0.exe</span><span class="size">116 MB</span></a><a class="sha" data-sha="d-exe" href="https://github.com/crepuscolohh/project-crepuscolo/releases/download/v0.3.0/CrepuscoloDesktopSetup-0.3.0.exe.sha256">sha256</a></li>
       </ul>
       <div class="how">
         <div>
           <p data-i18n="download.dlinux"><b>Linux.</b> Install the .deb from the folder you downloaded it to:</p>
-          <div class="code"><pre><code><span class="cmd">sudo apt install ./<span data-file="d-deb">crepuscolo-desktop_0.2.0_amd64.deb</span></span></code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
+          <div class="code"><pre><code><span class="cmd">sudo apt install ./<span data-file="d-deb">crepuscolo-desktop_0.3.0_amd64.deb</span></span></code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
         </div>
         <p data-i18n="download.dtar"><b>Any other Linux.</b> Unpack the archive and run <code>./install.sh</code>: it installs for you only, without root.</p>
         <p data-i18n="download.dwindows"><b>Windows.</b> The installer isn’t signed, so SmartScreen may warn you: choose “More info”, then “Run anyway”.</p>
