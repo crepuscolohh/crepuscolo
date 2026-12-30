@@ -17,6 +17,12 @@ names.forEach((b, i) => b.addEventListener('click', () => {
 
 $('#links').addEventListener('click', e => { if (e.target.closest('a')) $('#links').hidePopover?.(); });
 
+/* ---- The two repositories ---- */
+
+const repos = $('.repos');
+document.addEventListener('click', e => { if (!e.target.closest('.repos') || e.target.closest('.repos a')) repos.open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && repos.open) { repos.open = false; $('summary', repos).focus(); } });
+
 /* ---- Copy ---- */
 
 $$('.copy').forEach(b => b.addEventListener('click', async () => {
@@ -49,7 +55,8 @@ const IT = {
   'hero.title': 'Discord,<br>dopo il tramonto.',
   'hero.lead': 'Il vero Discord nel rosso di Crepuscolo, per Linux e Windows. Il vecchio client scritto in Rust è stato abbandonato.',
   get: 'Scarica', 'get.linux': 'Scarica per Linux', 'get.windows': 'Scarica per Windows',
-  'hero.source': 'Leggi il codice sorgente',
+  'hero.source': 'Codice sorgente:', 'repo.electron': 'Desktop (Electron)', 'repo.rust': 'Rust (abbandonata)',
+  'repo.desktop': 'Fatto con Electron', 'repo.native': 'Scritto in Rust, abbandonato',
   'hero.note': 'Non è ufficiale. Discord può sospendere gli account che lo usano: <a href="#risk">leggi prima qui</a>.',
   'light.title': 'Un programma, non un browser.',
   'light.sub': 'L’app di Discord gira su Electron, che si porta dietro un’intera copia di Chromium. Il Crepuscolo scritto in Rust è un solo programma nativo che disegna da sé la propria finestra. È abbandonato: non riceve più aggiornamenti.',
@@ -92,7 +99,7 @@ const IT = {
   'risk.1': 'È già successo. A dicembre 2026 un account usato con la versione in Rust è stato sospeso per attività sospetta. Poi è stato ripristinato, ma Discord rifiuta ancora i suoi accessi da lì. Poi un secondo account ha avuto lo stesso problema dopo l’accesso. Non sappiamo di preciso che cosa l’abbia causato.',
   'risk.2': 'Crepuscolo Desktop è nuovo e non sappiamo ancora come lo tratti Discord. Nessuno dei due è ufficiale, e i client modificati o di terze parti violano i Termini di servizio di Discord. Non usarli con un account che non puoi permetterti di perdere.',
   'risk.3': 'Per dare un’occhiata senza account, avvia la demo della versione in Rust. Server e persone sono inventati, e non accede mai a Discord.',
-  'news.title': 'Le novità.', 'news.all': 'Tutte le versioni', 'news.notes': 'Note di rilascio',
+  'news.title': 'Le novità.', 'news.all': 'Tutte le versioni:', 'news.notes': 'Note di rilascio',
   'news.d030t': '150 plugin', 'news.d030': 'Altri novanta per Crepuscolo Desktop: riprendi un messaggio prima che parta, schede per i canali, vocali alla tua velocità, notifiche senza testo, colori e sfondo tuoi. Quasi tutti partono spenti: li accendi tu.',
   'news.d020t': 'Tutto quello della versione in Rust', 'news.d020': 'In Crepuscolo Desktop arrivano i 60 plugin, il menu degli strumenti, i temi, i messaggi salvati e il registro vocale. Chiamate, dirette e Spotify non sono ancora stati provati con un account vero.',
   'news.d010t': 'Crepuscolo Desktop', 'news.d010': 'Un secondo client: l’app di Discord nel rosso di Crepuscolo, con link puliti, risposte rapide, durata della chiamata e suoni nella tua voce.',
@@ -115,7 +122,7 @@ const IT = {
   'download.linux': '<b>Linux.</b> Serve una distribuzione del 2022 o più recente. Installa il .deb dalla cartella in cui l’hai scaricato:',
   'download.windows': '<b>Windows.</b> L’installer non è firmato, quindi SmartScreen può avvisarti: scegli «Ulteriori informazioni», poi «Esegui comunque». Questa versione è meno usata ogni giorno di quella per Linux.',
   'download.update': '<b>Aggiornamenti.</b> Crepuscolo non si aggiorna da solo. Installa la nuova versione sopra la vecchia: impostazioni e accesso restano.',
-  'footer.links': 'Collegamenti', 'footer.desktop': 'Crepuscolo Desktop su GitHub', 'footer.risk': 'Prima di usarlo', 'footer.changelog': 'Registro delle modifiche', 'footer.issues': 'Segnala un problema', 'footer.license': 'Licenza',
+  'footer.links': 'Collegamenti', 'footer.desktop': 'Crepuscolo Desktop su GitHub', 'footer.native': 'Versione in Rust su GitHub', 'footer.risk': 'Prima di usarlo', 'footer.changelog': 'Registro delle modifiche', 'footer.issues': 'Segnala un problema', 'footer.license': 'Licenza',
   'footer.rustcord': 'Una versione modificata di <a href="https://github.com/VRonGitHub/RustCord">RustCord</a> di VRonGitHub, che non c’entra con questo progetto. Gratuito per usi non commerciali, con licenza PolyForm Noncommercial.',
   'footer.discord': 'Non è realizzato né approvato da Discord. Il nome e la grafica di Discord appartengono a Discord Inc.',
   'footer.design': 'La grafica di questa pagina segue quella di <a href="https://rustcord.app/">rustcord.app</a>.',

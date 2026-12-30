@@ -19,9 +19,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/HankenGrotesk-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
 <!-- (Browsers keep these for ten minutes: change the number with the file, so that an old one never meets a new page.) -->
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script>document.documentElement.classList.add('js')</script>
-<script src="site.js?v=8" defer></script>
+<script src="site.js?v=9" defer></script>
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Skip to the content</a>
@@ -34,7 +34,13 @@
       <a href="#features" data-i18n="nav.features">Features</a>
       <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
       <a href="#news" data-i18n="nav.news">What’s new</a>
-      <a href="https://github.com/crepuscolohh/crepuscolo">GitHub</a>
+      <details class="repos">
+        <summary>GitHub</summary>
+        <div>
+          <a href="https://github.com/crepuscolohh/project-crepuscolo"><b>Crepuscolo Desktop</b><span data-i18n="repo.desktop">Built with Electron</span></a>
+          <a href="https://github.com/crepuscolohh/crepuscolo"><b>Crepuscolo</b><span data-i18n="repo.native">Written in Rust, discontinued</span></a>
+        </div>
+      </details>
       <button type="button" class="lang" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span></span></button>
     </nav>
     <a class="button small" href="#download" data-i18n="nav.download">Download</a>
@@ -56,7 +62,7 @@
     <h1 data-i18n="hero.title">Discord,<br>after sunset.</h1>
     <p class="lead" data-i18n="hero.lead">The real Discord in Crepuscolo’s red, for Linux and Windows. The older client written in Rust is discontinued.</p>
     <a class="button" href="#download" data-i18n="get">Download</a>
-    <a class="plain" href="https://github.com/crepuscolohh/crepuscolo" data-i18n="hero.source">Read the source code</a>
+    <p class="source"><span data-i18n="hero.source">Source code:</span> <a class="plain" href="https://github.com/crepuscolohh/project-crepuscolo" data-i18n="repo.electron">Desktop (Electron)</a> <a class="plain" href="https://github.com/crepuscolohh/crepuscolo" data-i18n="repo.rust">Rust (discontinued)</a></p>
     <p class="note" data-i18n="hero.note">Unofficial. Discord can suspend accounts that use it: <a href="#risk">read this first</a>.</p>
   </div>
   <div class="page">
@@ -208,7 +214,7 @@
   <div class="page">
     <div class="between">
       <h2 data-i18n="news.title">What’s new.</h2>
-      <a class="plain" href="https://github.com/crepuscolohh/crepuscolo/releases" data-i18n="news.all">Every version</a>
+      <p class="source"><span data-i18n="news.all">Every version:</span> <a class="plain" href="https://github.com/crepuscolohh/project-crepuscolo/releases">Desktop</a> <a class="plain" href="https://github.com/crepuscolohh/crepuscolo/releases">Rust</a></p>
     </div>
     <ol class="timeline">
       <li data-version="desktop-0.3.0">
@@ -327,11 +333,11 @@
       <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
       <a href="#risk" data-i18n="footer.risk">Before you use it</a>
       <a href="#download" data-i18n="nav.download">Download</a>
-      <a href="https://github.com/crepuscolohh/crepuscolo">GitHub</a>
       <a href="https://github.com/crepuscolohh/project-crepuscolo" data-i18n="footer.desktop">Crepuscolo Desktop on GitHub</a>
-      <a href="https://github.com/crepuscolohh/crepuscolo/blob/main/CHANGELOG.md" data-i18n="footer.changelog">Changelog</a>
-      <a href="https://github.com/crepuscolohh/crepuscolo/issues" data-i18n="footer.issues">Report a problem</a>
-      <a href="https://github.com/crepuscolohh/crepuscolo/blob/main/LICENSE" data-i18n="footer.license">Licence</a>
+      <a href="https://github.com/crepuscolohh/crepuscolo" data-i18n="footer.native">Rust version on GitHub</a>
+      <a href="https://github.com/crepuscolohh/project-crepuscolo/blob/main/CHANGELOG.md" data-i18n="footer.changelog">Changelog</a>
+      <a href="https://github.com/crepuscolohh/project-crepuscolo/issues" data-i18n="footer.issues">Report a problem</a>
+      <a href="https://github.com/crepuscolohh/project-crepuscolo/blob/main/LICENSE" data-i18n="footer.license">Licence</a>
     </nav>
   </div>
 </footer>

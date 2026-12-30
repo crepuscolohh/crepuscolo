@@ -52,8 +52,18 @@ svg { fill: none; stroke: currentcolor; stroke-width: 1.7; stroke-linecap: round
 .brand { display: flex; align-items: center; gap: 10px; font: 400 1.25rem/1.4 "Museo Moderno", "Hanken Grotesk", sans-serif; text-decoration: none; }
 .top .brand { margin-right: auto; }
 .top nav { position: static; display: flex; align-items: center; gap: 26px; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: var(--muted); font-size: 1rem; }
-.top nav a { text-decoration: none; }
+.top nav a { text-decoration: none; white-space: nowrap; }
 .top nav a:hover, .lang:hover { color: var(--text); }
+.repos { position: relative; }
+.repos summary { display: flex; align-items: center; gap: 7px; list-style: none; cursor: pointer; transition: color .15s; }
+.repos summary::-webkit-details-marker { display: none; }
+.repos summary::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid currentcolor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.repos[open] summary, .repos summary:hover { color: var(--text); }
+.repos div { position: absolute; top: calc(100% + 14px); right: -16px; display: grid; width: max-content; padding: 6px; border-radius: 12px; background: #1b1616; box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgb(0 0 0 / .6); }
+.repos div a { display: grid; padding: 9px 14px; border-radius: 8px; }
+.repos div a:hover { background: rgb(255 235 235 / .06); }
+.repos b { color: var(--text); font-weight: 600; }
+.repos div span { font-size: .9375rem; }
 .lang { display: flex; align-items: center; gap: 7px; transition: color .15s; }
 .lang[hidden], .menu { display: none; }
 .lang svg { width: 17px; height: 17px; }
@@ -66,7 +76,9 @@ svg { fill: none; stroke: currentcolor; stroke-width: 1.7; stroke-linecap: round
 .intro { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; width: min(590px, 100% - 48px); margin: 0 auto; padding: clamp(64px, 11vh, 112px) 0 64px; text-align: center; }
 h1 { font-size: clamp(2.7rem, 6.2vw, 4.9rem); line-height: 1.04; letter-spacing: -.045em; white-space: nowrap; padding-bottom: .08em; background: linear-gradient(#fff 35%, #cdb0b0); background-clip: text; -webkit-background-clip: text; color: transparent; }
 .lead { margin: 20px 0 30px; color: var(--muted); font-size: 1.2rem; line-height: 1.5; text-wrap: balance; }
-.intro .plain { margin-top: 18px; }
+.source { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
+.source .plain { color: var(--text); }
+.intro .source { justify-content: center; margin-top: 18px; }
 .note { margin-top: 26px; color: var(--muted); font-size: 1rem; text-wrap: balance; }
 .note a { color: var(--text); }
 .window { border-radius: 12px; box-shadow: 0 0 0 1px rgb(255 235 235 / .13); }
@@ -240,6 +252,7 @@ footer a:hover { color: var(--text); }
 /* Smaller screens */
 
 @media (max-width: 860px) {
+  .top .page, .top nav { gap: 18px; }
   .numbers { grid-template-columns: 1fr 1fr; }
   .numbers div:nth-child(3) { border-left: 0; }
   .numbers div:nth-child(n+3) { border-top: 1px solid var(--line); }
@@ -256,8 +269,12 @@ footer a:hover { color: var(--text); }
   .menu svg { width: 24px; height: 24px; }
   .top nav:not(:popover-open) { display: none; }
   .top nav:popover-open { position: fixed; inset: 68px 16px auto auto; display: grid; gap: 0; min-width: 210px; padding: 8px; border-radius: 12px; background: #1b1616; box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgb(0 0 0 / .6); font-size: 1.0625rem; color: var(--text); }
-  .top nav a, .lang:not([hidden]) { display: flex; padding: 10px 14px; border-radius: 8px; }
+  .top nav a, .repos summary, .lang:not([hidden]) { display: flex; padding: 10px 14px; border-radius: 8px; }
+  .repos div { position: static; width: auto; padding: 0 0 6px 14px; background: none; box-shadow: none; }
+  .top .repos div a { display: grid; padding: 7px 14px; }
+  .repos div span { color: var(--muted); }
   .lead { font-size: 1.12rem; }
+  .intro .source span { flex-basis: 100%; }
   .button.small { padding: 9px 15px; }
   /* A phone shows only the chat, at a size you can read. */
   .hero .page { padding-bottom: 88px; }
